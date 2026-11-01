@@ -16,3 +16,11 @@ export interface GithubImportResult {
   entryPoint: string;
   skipped: number;
 }
+
+export interface GithubPushResult {
+  repo: string;
+  branch: string;
+  commitSha: string;
+  changed: boolean;
+  fileCount: number;
+}

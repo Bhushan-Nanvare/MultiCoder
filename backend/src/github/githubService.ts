@@ -1,6 +1,7 @@
 import { connectCallbackUrl, exchangeCodeForToken } from '@/auth/githubOAuth.js';
 import type { UserRepository } from '@/auth/userRepository.js';
 import { config } from '@/config/index.js';
+import { pushProject, type PushOutcome } from '@/github/commitService.js';
 import { GithubClient, type GithubRepoSummary } from '@/github/githubClient.js';
 import {
   buildProjectFromFiles,
@@ -92,7 +93,10 @@ export class GithubService {
       throw new AppError('You do not own that repository', 404, 'GITHUB_NOT_FOUND');
     }
 
-    const entries = await client.listTree(fullName, branch ?? repo.defaultBranch);
+    // Pin to the commit so the tree read and the recorded head cannot disagree.
+    const branchName = branch ?? repo.defaultBranch;
+    const head = await client.getBranchHead(fullName, branchName);
+    const entries = await client.listTree(fullName, head.commitSha);
     const importable = selectImportableEntries(entries);
 
     const files: ImportedFile[] = [];
@@ -104,6 +108,11 @@ export class GithubService {
 
     const project = buildProjectFromFiles(files, room.language);
     await this.documents.replaceProject(roomId, project);
+    await this.rooms.linkGithubRepository(roomId, {
+      repo: fullName,
+      branch: branchName,
+      headSha: head.commitSha,
+    });
     logger.info({ roomId, fullName, fileCount: files.length }, 'Imported repository into room');
 
     return {
@@ -111,6 +120,47 @@ export class GithubService {
       entryPoint: project.entryPoint,
       skipped: entries.filter((entry) => entry.type === 'blob').length - files.length,
     };
+  }
+
+  async pushRoom(
+    userId: string,
+    roomId: string,
+    message: string,
+  ): Promise<PushOutcome & { repo: string; branch: string }> {
+    const room = await this.rooms.get(roomId);
+    if (!isOwner(room, userId)) {
+      throw new ForbiddenError('Only the room owner can push to GitHub');
+    }
+    if (!room.github) {
+      throw new AppError(
+        'Import a repository into this room before pushing',
+        412,
+        'GITHUB_NOT_LINKED',
+      );
+    }
+
+    const client = await this.clientFor(userId);
+    const project = await this.documents.readDocument(roomId);
+    const outcome = await pushProject(
+      client,
+      { fullName: room.github.repo, branch: room.github.branch, baseSha: room.github.headSha },
+      project,
+      message,
+    );
+
+    if (outcome.changed) {
+      await this.rooms.linkGithubRepository(roomId, {
+        repo: room.github.repo,
+        branch: room.github.branch,
+        headSha: outcome.commitSha,
+      });
+      logger.info(
+        { roomId, repo: room.github.repo, commitSha: outcome.commitSha },
+        'Pushed room to GitHub',
+      );
+    }
+
+    return { ...outcome, repo: room.github.repo, branch: room.github.branch };
   }
 
   private async clientFor(userId: string): Promise<GithubClient> {

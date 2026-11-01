@@ -4,6 +4,7 @@ import { oauthStateCookieOptions } from '@/auth/cookies.js';
 import { buildConnectUrl, generateOAuthState } from '@/auth/githubOAuth.js';
 import { config } from '@/config/index.js';
 import {
+  GITHUB_COMMIT_MESSAGE_MAX_LENGTH,
   GITHUB_RETURN_COOKIE_NAME,
   GITHUB_STATE_COOKIE_NAME,
 } from '@/constants/index.js';
@@ -19,6 +20,11 @@ const importBody = z.object({
     .max(140)
     .regex(/^[\w.-]+\/[\w.-]+$/, 'Expected owner/repository'),
   branch: z.string().min(1).max(255).optional(),
+});
+
+const pushBody = z.object({
+  roomId: z.string().min(4).max(64),
+  message: z.string().min(1).max(GITHUB_COMMIT_MESSAGE_MAX_LENGTH),
 });
 
 const connectQuery = z.object({
@@ -95,6 +101,17 @@ export function buildGithubRouter({
         body.fullName,
         body.branch,
       );
+      res.json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/push', requireAuth, rateLimit, async (req, res, next) => {
+    try {
+      const body = pushBody.parse(req.body ?? {});
+      if (!req.user) throw new AppError('Missing user', 500, 'INTERNAL_ERROR');
+      const result = await githubService.pushRoom(req.user.id, body.roomId, body.message);
       res.json({ data: result });
     } catch (err) {
       next(err);

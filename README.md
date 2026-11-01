@@ -11,6 +11,7 @@ A real-time collaborative code editor with sandboxed execution, AI-powered code 
 - **Code execution** — Run the entire project or a single file via self-hosted [Piston](https://github.com/engineer-man/piston); output broadcasts to all connected peers in real-time
 - **GitHub OAuth login** — JWT in HTTP-only cookie, verified on both REST calls and WebSocket upgrades
 - **AI code review** — Gemini Flash returns structured JSON (time complexity, suggestions, bugs with line+severity, security concerns, 1-100 score), streamed token-by-token via Server-Sent Events
+- **Push back to GitHub** — commit the room's files to the linked branch with a message. Fast-forward only: if the branch moved since the room was synced, the push is refused rather than overwriting someone's work
 - **Import from GitHub** — connect your account (a separate `public_repo` consent, not part of sign-in), pick one of your repositories, and its files replace the room's project live in every open window. Owner only; tokens are stored AES-256-GCM encrypted
 - **Room chat** — a message panel per room, carried by the same OT layer as the code (a second ShareDB collection), so it persists and needs no extra endpoints. Anyone who can open the room reads it; signed-in users post
 - **Room modes** — *Collaborate* (team project: AI review helps everyone, no plagiarism check) or *Assessment* (an examiner reviewing someone: AI review and plagiarism belong to the room owner alone). Chosen at creation and enforced server-side
@@ -211,6 +212,7 @@ The root `package.json` has no dependencies of its own — it only forwards `tes
 | `DELETE` | `/api/github/connection` | ✅ | Forgets the stored token |
 | `GET` | `/api/github/repos` | ✅ + 20/min | Repositories you own |
 | `POST` | `/api/github/import` | ✅ + 20/min | Replaces a room's project from a repo; room owner only |
+| `POST` | `/api/github/push` | ✅ + 20/min | Commits the room to its linked branch; owner only; 409 if the branch moved |
 | `POST` | `/api/check-plagiarism` | ✅ + 20/min | Body is just `{ roomId }`; assessment rooms only, owner only |
 | WS upgrade | `/sharedb` | cookie optional | Anonymous allowed for `link-view` reads; invalid JWT still 401; browser `Origin` must be in `CORS_ORIGINS` |
 
@@ -300,6 +302,8 @@ Written down so they aren't a surprise:
 - **Piston isn't hosted in production.** Render can't run a privileged container, so the Run button only works locally, or against a Piston instance you host yourself and point `PISTON_BASE_URL` at.
 - **Sign-in needs one shared domain.** Frontend and API sit on different sites, so the session cookie is a third-party cookie and Safari (plus Firefox's strict mode) drops it. A custom domain for both fixes it.
 - **Plagiarism doesn't normalise identifiers.** Renaming every variable takes a copy from 100% down to roughly 27–50%. Token-level normalisation would close that gap and isn't written yet.
+- **Pushing never deletes.** The commit is built on the repository's existing tree, so files you delete in a room stay in the repo and a rename leaves both copies behind. That is deliberate — it keeps binaries and never-imported files safe — but it means a room is not a mirror of the branch.
+- **A moved branch means re-importing.** There is no merge; if someone else pushes first, the room's push is refused and you import again.
 - **Rate limits are per process.** They live in an in-memory map, so a second backend instance doubles the real limit.
 - **No replay.** Every op is stored with a timestamp, so stepping through how a solution was written is possible, but it isn't built.
 - **Mobile is untested.** The room layout assumes a desktop-width screen; there are no breakpoints.

@@ -2,7 +2,12 @@ import { env } from '@/config/env';
 import { readSseFrames } from '@/api/sseClient';
 import type { AuthUser } from '@/types/auth';
 import type { ExecutionResult, ExecuteProjectRequest } from '@/types/execution';
-import type { GithubConnection, GithubImportResult, GithubRepoSummary } from '@/types/github';
+import type {
+  GithubConnection,
+  GithubImportResult,
+  GithubPushResult,
+  GithubRepoSummary,
+} from '@/types/github';
 import type { PlagiarismRequest, PlagiarismResult } from '@/types/plagiarism';
 import type {
   ReviewRequest,
@@ -150,6 +155,14 @@ export const api = {
     branch?: string;
   }): Promise<GithubImportResult> {
     const json = await request<{ data: GithubImportResult }>('/api/github/import', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    return json.data;
+  },
+
+  async pushGithubRepo(input: { roomId: string; message: string }): Promise<GithubPushResult> {
+    const json = await request<{ data: GithubPushResult }>('/api/github/push', {
       method: 'POST',
       body: JSON.stringify(input),
     });

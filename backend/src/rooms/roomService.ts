@@ -48,6 +48,7 @@ export class RoomService {
       visibility: input.visibility ?? DEFAULT_ROOM_VISIBILITY,
       mode: input.mode ?? DEFAULT_ROOM_MODE,
       ownerId: input.ownerId ?? null,
+      github: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -113,6 +114,13 @@ export class RoomService {
     } catch {
       return false;
     }
+  }
+
+  async linkGithubRepository(
+    roomId: string,
+    link: { repo: string; branch: string; headSha: string },
+  ): Promise<void> {
+    await this.repository.setGithubLink(roomId, link);
   }
 
   /** Throws unless the caller may run AI review on this room; returns the room. */

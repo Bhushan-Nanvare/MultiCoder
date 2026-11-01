@@ -53,6 +53,8 @@ export const GITHUB_API_BASE = 'https://api.github.com';
 export const GITHUB_REQUEST_TIMEOUT_MS = 15_000;
 export const GITHUB_REPO_PAGE_SIZE = 50;
 export const GITHUB_IMPORT_MAX_TOTAL_BYTES = 512 * 1024;
+export const GITHUB_COMMIT_MESSAGE_MAX_LENGTH = 1_000;
+export const GIT_BLOB_FILE_MODE = '100644';
 export const GITHUB_RATE_LIMIT_MAX = 20;
 export const GITHUB_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 

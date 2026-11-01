@@ -67,6 +67,7 @@ export function RoomPage(): JSX.Element {
   const [editorsOpen, setEditorsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [githubOpen, setGithubOpen] = useState(false);
+  const [githubSyncWarning, setGithubSyncWarning] = useState<string | null>(null);
   const [members, setMembers] = useState<RoomMember[]>([]);
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersError, setMembersError] = useState<string | null>(null);
@@ -385,6 +386,35 @@ export function RoomPage(): JSX.Element {
     setEditorsOpen(false);
     setGithubOpen(false);
   }, []);
+
+  // Import and push both move the room's GitHub link server-side, so pull the
+  // room back to show the new commit.
+  const refreshRoom = useCallback(async (): Promise<void> => {
+    if (!room) return;
+    try {
+      setRoom(await api.getRoom(room.id));
+    } catch {
+      setGithubSyncWarning('Synced, but the room details could not be refreshed');
+    }
+  }, [room]);
+
+  const handleImportRepo = useCallback(
+    async (fullName: string, branch: string): Promise<void> => {
+      setGithubSyncWarning(null);
+      await github.importRepo(fullName, branch);
+      await refreshRoom();
+    },
+    [github.importRepo, refreshRoom],
+  );
+
+  const handlePushRepo = useCallback(
+    async (message: string): Promise<void> => {
+      setGithubSyncWarning(null);
+      await github.push(message);
+      await refreshRoom();
+    },
+    [github.push, refreshRoom],
+  );
 
   const handleToggleGithub = useCallback(() => {
     setGithubOpen((prev) => !prev);
@@ -809,13 +839,17 @@ export function RoomPage(): JSX.Element {
         open={githubOpen}
         connection={github.connection}
         repos={github.repos}
+        link={room.github}
         loading={github.loading}
-        errorMessage={github.error}
+        errorMessage={github.error ?? githubSyncWarning}
         importingRepo={github.importingRepo}
         lastImport={github.lastImport}
+        pushing={github.pushing}
+        lastPush={github.lastPush}
         connectUrl={api.githubConnectUrl(`/rooms/${room.id}`)}
         onRefresh={() => void github.refresh()}
-        onImport={(fullName, branch) => void github.importRepo(fullName, branch)}
+        onImport={(fullName, branch) => void handleImportRepo(fullName, branch)}
+        onPush={(message) => void handlePushRepo(message)}
         onDisconnect={() => void github.disconnect()}
         onDismiss={() => setGithubOpen(false)}
       />

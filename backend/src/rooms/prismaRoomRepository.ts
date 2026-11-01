@@ -44,6 +44,15 @@ function fromPrisma(row: PrismaRoom): Room {
     visibility: TO_API[row.visibility] ?? DEFAULT_ROOM_VISIBILITY,
     mode: toMode(row.mode),
     ownerId: row.ownerId,
+    github:
+      row.githubRepo && row.githubBranch && row.githubHeadSha && row.githubSyncedAt
+        ? {
+            repo: row.githubRepo,
+            branch: row.githubBranch,
+            headSha: row.githubHeadSha,
+            syncedAt: row.githubSyncedAt.toISOString(),
+          }
+        : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -103,6 +112,21 @@ export class PrismaRoomRepository implements RoomRepository {
     } catch {
       return null;
     }
+  }
+
+  async setGithubLink(
+    id: string,
+    link: { repo: string; branch: string; headSha: string },
+  ): Promise<void> {
+    await this.prisma.room.update({
+      where: { id },
+      data: {
+        githubRepo: link.repo,
+        githubBranch: link.branch,
+        githubHeadSha: link.headSha,
+        githubSyncedAt: new Date(),
+      },
+    });
   }
 
   async delete(id: string): Promise<boolean> {

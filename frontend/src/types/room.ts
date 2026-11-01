@@ -40,6 +40,13 @@ export interface LegacyRoomDocument {
   language: SupportedLanguage;
 }
 
+export interface RoomGithubLink {
+  repo: string;
+  branch: string;
+  headSha: string;
+  syncedAt: string;
+}
+
 export interface Room {
   id: string;
   name: string;
@@ -47,6 +54,7 @@ export interface Room {
   visibility: RoomVisibility;
   mode: RoomMode;
   ownerId?: string | null;
+  github: RoomGithubLink | null;
   createdAt: string;
   updatedAt: string;
   canEdit: boolean;

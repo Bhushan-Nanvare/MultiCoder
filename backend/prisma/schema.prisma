@@ -53,6 +53,13 @@ model Room {
   visibility RoomVisibility @default(link_edit)
   mode       RoomMode       @default(collaborate)
   ownerId    String?
+
+  /// Repository this room was imported from, and the commit it is in sync
+  /// with. A different head upstream means a push would drop someone's work.
+  githubRepo     String?
+  githubBranch   String?
+  githubHeadSha  String?
+  githubSyncedAt DateTime?
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
 

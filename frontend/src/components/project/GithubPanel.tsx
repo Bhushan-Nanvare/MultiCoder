@@ -1,16 +1,27 @@
-import type { GithubConnection, GithubImportResult, GithubRepoSummary } from '@/types/github';
+import { useState, type FormEvent } from 'react';
+import type {
+  GithubConnection,
+  GithubImportResult,
+  GithubPushResult,
+  GithubRepoSummary,
+} from '@/types/github';
+import type { RoomGithubLink } from '@/types/room';
 
 interface GithubPanelProps {
   open: boolean;
   connection: GithubConnection | null;
   repos: GithubRepoSummary[];
+  link: RoomGithubLink | null;
   loading: boolean;
   errorMessage: string | null;
   importingRepo: string | null;
   lastImport: GithubImportResult | null;
+  pushing: boolean;
+  lastPush: GithubPushResult | null;
   connectUrl: string;
   onRefresh: () => void;
   onImport: (fullName: string, branch: string) => void;
+  onPush: (message: string) => void;
   onDisconnect: () => void;
   onDismiss: () => void;
 }
@@ -29,17 +40,30 @@ export function GithubPanel({
   open,
   connection,
   repos,
+  link,
   loading,
   errorMessage,
   importingRepo,
   lastImport,
+  pushing,
+  lastPush,
   connectUrl,
   onRefresh,
   onImport,
+  onPush,
   onDisconnect,
   onDismiss,
 }: GithubPanelProps): JSX.Element | null {
+  const [message, setMessage] = useState('');
+
   if (!open) return null;
+
+  const handlePush = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (!message.trim() || pushing) return;
+    onPush(message);
+    setMessage('');
+  };
 
   return (
     <aside
@@ -81,6 +105,51 @@ export function GithubPanel({
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px' }}>
         {errorMessage && <p style={{ color: '#f87171' }}>{errorMessage}</p>}
+
+        {link && (
+          <section style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid #1e293b' }}>
+            <div style={{ fontWeight: 600 }}>{link.repo}</div>
+            <div style={{ fontSize: 11, opacity: 0.6 }}>
+              {link.branch} · {link.headSha.slice(0, 7)} · synced{' '}
+              {new Date(link.syncedAt).toLocaleString()}
+            </div>
+            <form onSubmit={handlePush} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+              <input
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                placeholder="Commit message"
+                disabled={pushing}
+                style={{
+                  flex: 1,
+                  background: '#0f172a',
+                  color: '#e2e8f0',
+                  border: '1px solid #334155',
+                  borderRadius: 6,
+                  padding: '7px 10px',
+                  fontSize: 12,
+                }}
+              />
+              <button
+                type="submit"
+                disabled={pushing || !message.trim()}
+                style={{
+                  ...buttonStyle,
+                  background: message.trim() && !pushing ? '#2563eb' : '#1f2937',
+                  border: 'none',
+                }}
+              >
+                {pushing ? 'Pushing…' : 'Push'}
+              </button>
+            </form>
+            {lastPush && (
+              <p style={{ color: '#4ade80', fontSize: 12, marginBottom: 0 }}>
+                {lastPush.changed
+                  ? `Pushed ${lastPush.fileCount} files as ${lastPush.commitSha.slice(0, 7)}`
+                  : 'Nothing to push — the branch already matches this room'}
+              </p>
+            )}
+          </section>
+        )}
 
         {lastImport && (
           <p style={{ color: '#4ade80' }}>

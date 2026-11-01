@@ -8,5 +8,9 @@ export interface RoomRepository {
     id: string,
     patch: Partial<Pick<Room, 'name' | 'language' | 'visibility'>>,
   ): Promise<Room | null>;
+  setGithubLink(
+    id: string,
+    link: { repo: string; branch: string; headSha: string },
+  ): Promise<void>;
   delete(id: string): Promise<boolean>;
 }
