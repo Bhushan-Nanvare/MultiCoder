@@ -22,5 +22,8 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // Bind-mounted files on Docker Desktop don't emit inotify events, so the
+    // container sets CHOKIDAR_USEPOLLING to keep hot reload working.
+    watch: { usePolling: process.env.CHOKIDAR_USEPOLLING === 'true' },
   },
 });

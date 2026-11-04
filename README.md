@@ -133,6 +133,31 @@ cd frontend && npm run dev    # → http://localhost:5173
 
 Open `http://localhost:5173`, sign in with GitHub, create a room, share the URL.
 
+### Everything in Docker (alternative to the two terminals)
+
+One command brings up Postgres, the API, the Vite dev server and the Piston sandbox:
+
+```bash
+docker compose up --build
+```
+
+Then open **http://localhost:5173**. The API is on `http://localhost:8080`, and both are hot-reloading — your local `backend/src` and `frontend/src` are mounted into the containers.
+
+`backend/.env` still has to exist, because the secrets (`JWT_SECRET`, `GITHUB_CLIENT_ID/SECRET`, `GEMINI_API_KEY`, `TOKEN_ENCRYPTION_KEY`) are read from it. Compose overrides the rest — `DATABASE_URL` points at the `postgres` service and `PISTON_BASE_URL` at the `piston` service — so **this stack uses its own database, not your Neon one**. Migrations run automatically when the backend container starts.
+
+```bash
+docker compose up -d --build     # background
+docker compose logs -f backend   # follow one service
+docker compose down              # stop
+docker compose down -v           # stop and wipe the local database
+```
+
+Skip the sandbox if you don't need the Run button — its image is large and installs language runtimes on first boot:
+
+```bash
+docker compose up postgres backend frontend
+```
+
 ### Tests
 
 ```bash
