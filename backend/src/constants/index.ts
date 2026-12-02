@@ -52,7 +52,9 @@ export const GITHUB_RETURN_COOKIE_NAME = 'multicoder_github_return';
 export const GITHUB_API_BASE = 'https://api.github.com';
 export const GITHUB_REQUEST_TIMEOUT_MS = 15_000;
 export const GITHUB_REPO_PAGE_SIZE = 50;
-export const GITHUB_IMPORT_MAX_TOTAL_BYTES = 512 * 1024;
+export const GITHUB_IMPORT_MAX_TOTAL_BYTES = 2 * 1024 * 1024; // 2 MB (raised from 512 KB)
+export const GITHUB_IMPORT_MAX_FILES = 200; // Raised from 50
+export const GITHUB_IMPORT_MAX_FILE_BYTES = 128 * 1024; // 128 KB per file (raised from 64 KB)
 export const GITHUB_COMMIT_MESSAGE_MAX_LENGTH = 1_000;
 export const GIT_BLOB_FILE_MODE = '100644';
 export const GITHUB_RATE_LIMIT_MAX = 20;
@@ -78,9 +80,9 @@ export const EXECUTION_COMPILE_TIMEOUT_MS = 10_000;
 export const EXECUTION_REQUEST_TIMEOUT_MS =
   EXECUTION_COMPILE_TIMEOUT_MS + EXECUTION_RUN_TIMEOUT_MS + 10_000;
 export const PISTON_RUNTIMES_TIMEOUT_MS = 10_000;
-export const EXECUTION_MAX_CODE_BYTES = 64 * 1024; // 64 KB source
+export const EXECUTION_MAX_CODE_BYTES = 128 * 1024; // 128 KB source (raised)
 export const EXECUTION_MAX_STDIN_BYTES = 8 * 1024;
-export const EXECUTION_MAX_PROJECT_BYTES = 256 * 1024;
+export const EXECUTION_MAX_PROJECT_BYTES = 512 * 1024; // 512 KB (raised from 256 KB)
 
 // --- Rate limiting ---
 export const EXECUTION_RATE_LIMIT_MAX = 10;
@@ -94,7 +96,7 @@ export const AI_REVIEW_TIMEOUT_MS = 30_000;
 
 // --- Snapshots / room history ---
 export const SNAPSHOT_MAX_PER_ROOM = 50;
-export const SNAPSHOT_MAX_CONTENT_BYTES = 256 * 1024;
+export const SNAPSHOT_MAX_CONTENT_BYTES = 512 * 1024; // 512 KB (raised from 256 KB)
 export const SNAPSHOT_RATE_LIMIT_MAX = 30;
 export const SNAPSHOT_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 
@@ -116,8 +118,8 @@ export const ENTRY_POINT_BY_LANGUAGE: Record<SupportedLanguage, string> = {
   cpp: 'main.cpp',
 };
 
-export const MAX_FILES_PER_ROOM = 50;
-export const MAX_FILE_BYTES = 64 * 1024; // 64 KB per file
+export const MAX_FILES_PER_ROOM = 200; // Raised from 50
+export const MAX_FILE_BYTES = 128 * 1024; // 128 KB per file (raised from 64 KB)
 export const MAX_PROJECT_PATH_LENGTH = 256;
 /** Cap on the shared `meta` object (last run output etc.) in a room document. */
 export const MAX_PROJECT_META_BYTES = 256 * 1024;

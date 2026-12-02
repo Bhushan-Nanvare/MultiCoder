@@ -26,6 +26,9 @@ export interface ImportResult {
   fileCount: number;
   entryPoint: string;
   skipped: number;
+  skippedFiles: Array<{ path: string; reason: string }>;
+  totalBytes: number;
+  errors: string[];
 }
 
 export class GithubService {
@@ -80,6 +83,7 @@ export class GithubService {
     roomId: string,
     fullName: string,
     branch?: string,
+    subfolder?: string,
   ): Promise<ImportResult> {
     const room = await this.rooms.get(roomId);
     if (!isOwner(room, userId)) {
@@ -97,28 +101,71 @@ export class GithubService {
     const branchName = branch ?? repo.defaultBranch;
     const head = await client.getBranchHead(fullName, branchName);
     const entries = await client.listTree(fullName, head.commitSha);
-    const importable = selectImportableEntries(entries);
+    
+    const { selected: importable, skipped } = selectImportableEntries(entries, { subfolder });
+
+    logger.info(
+      { roomId, fullName, totalFiles: entries.length, importable: importable.length, skipped: skipped.length },
+      'Filtering files for import'
+    );
 
     const files: ImportedFile[] = [];
-    for (const entry of importable) {
-      const bytes = await client.readBlob(fullName, entry.sha);
-      if (!isProbablyText(bytes)) continue;
-      files.push({ path: entry.path, content: bytes.toString('utf8') });
+    const errors: string[] = [];
+    
+    // Download files concurrently in batches of 5 to avoid overwhelming the API
+    const batchSize = 5;
+    for (let i = 0; i < importable.length; i += batchSize) {
+      const batch = importable.slice(i, i + batchSize);
+      
+      await Promise.all(
+        batch.map(async (entry) => {
+          try {
+            const bytes = await client.readBlob(fullName, entry.sha);
+            if (isProbablyText(bytes)) {
+              files.push({ path: entry.path, content: bytes.toString('utf8') });
+            } else {
+              skipped.push({ path: entry.path, reason: 'not-text', size: entry.size });
+            }
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'Unknown error';
+            logger.warn({ path: entry.path, error: message }, 'Failed to download file during import');
+            skipped.push({ path: entry.path, reason: 'download-failed', size: entry.size });
+            errors.push(`${entry.path}: ${message}`);
+          }
+        })
+      );
+    }
+
+    if (files.length === 0) {
+      throw new AppError(
+        'No importable files found. Try importing a subfolder or check file types.',
+        400,
+        'NO_IMPORTABLE_FILES'
+      );
     }
 
     const project = buildProjectFromFiles(files, room.language);
+    const totalBytes = files.reduce((sum, file) => sum + Buffer.byteLength(file.content, 'utf8'), 0);
+    
     await this.documents.replaceProject(roomId, project);
     await this.rooms.linkGithubRepository(roomId, {
       repo: fullName,
       branch: branchName,
       headSha: head.commitSha,
     });
-    logger.info({ roomId, fullName, fileCount: files.length }, 'Imported repository into room');
+    
+    logger.info(
+      { roomId, fullName, fileCount: files.length, totalBytes, skipped: skipped.length },
+      'Imported repository into room'
+    );
 
     return {
       fileCount: files.length,
       entryPoint: project.entryPoint,
-      skipped: entries.filter((entry) => entry.type === 'blob').length - files.length,
+      skipped: skipped.length,
+      skippedFiles: skipped.map(s => ({ path: s.path, reason: s.reason })),
+      totalBytes,
+      errors,
     };
   }
 

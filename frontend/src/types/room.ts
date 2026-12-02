@@ -118,6 +118,6 @@ export interface RoomMember {
   avatarUrl: string | null;
   createdAt: string;
 }
-export const MAX_FILES_PER_ROOM = 50;
-export const MAX_FILE_BYTES = 64 * 1024;
+export const MAX_FILES_PER_ROOM = 200;
+export const MAX_FILE_BYTES = 128 * 1024;
 export const MAX_PROJECT_PATH_LENGTH = 256;

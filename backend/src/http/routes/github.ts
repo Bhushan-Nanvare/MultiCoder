@@ -20,6 +20,7 @@ const importBody = z.object({
     .max(140)
     .regex(/^[\w.-]+\/[\w.-]+$/, 'Expected owner/repository'),
   branch: z.string().min(1).max(255).optional(),
+  subfolder: z.string().min(1).max(512).optional(),
 });
 
 const pushBody = z.object({
@@ -100,6 +101,7 @@ export function buildGithubRouter({
         body.roomId,
         body.fullName,
         body.branch,
+        body.subfolder,
       );
       res.json({ data: result });
     } catch (err) {
