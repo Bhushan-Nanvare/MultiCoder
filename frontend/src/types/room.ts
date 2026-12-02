@@ -1,6 +1,33 @@
-export type SupportedLanguage = 'javascript' | 'python' | 'cpp';
+export type SupportedLanguage =
+  | 'javascript'
+  | 'python'
+  | 'typescript'
+  | 'java'
+  | 'cpp'
+  | 'c'
+  | 'go'
+  | 'rust'
+  | 'php'
+  | 'ruby'
+  | 'csharp'
+  | 'swift'
+  | 'kotlin';
 
-export const SUPPORTED_LANGUAGES: SupportedLanguage[] = ['javascript', 'python', 'cpp'];
+export const SUPPORTED_LANGUAGES: SupportedLanguage[] = [
+  'javascript',
+  'python',
+  'typescript',
+  'java',
+  'cpp',
+  'c',
+  'go',
+  'rust',
+  'php',
+  'ruby',
+  'csharp',
+  'swift',
+  'kotlin',
+];
 
 /** Plan B v2 — multi-file project document (Stage 1+). */
 export interface ProjectFile {
@@ -89,7 +116,17 @@ export interface RoomDocument {
 export const ENTRY_POINT_BY_LANGUAGE: Record<SupportedLanguage, string> = {
   javascript: 'main.js',
   python: 'main.py',
+  typescript: 'main.ts',
+  java: 'Main.java',
   cpp: 'main.cpp',
+  c: 'main.c',
+  go: 'main.go',
+  rust: 'main.rs',
+  php: 'main.php',
+  ruby: 'main.rb',
+  csharp: 'Program.cs',
+  swift: 'main.swift',
+  kotlin: 'Main.kt',
 };
 
 export const PROJECT_DOCUMENT_VERSION = 2 as const;

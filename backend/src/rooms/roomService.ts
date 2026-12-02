@@ -25,6 +25,7 @@ import type { RoomRepository } from '@/rooms/roomRepository.js';
 import type { CreateRoomInput, Room, RoomMemberView } from '@/rooms/types.js';
 import { projectDocumentForNewRoom } from '@/projects/templates/index.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '@/utils/errors.js';
+import { logger } from '@/utils/logger.js';
 
 export type PublicRoom = Room & RoomAccessView;
 
@@ -160,7 +161,14 @@ export class RoomService {
     if (!isOwner(room, userId)) {
       throw new ForbiddenError('Only the room owner can delete this room');
     }
-    await this.documents.destroyDocument(id);
+    // Postgres is the source of truth for the dashboard list. ShareDB cleanup
+    // must not block delete — a missing/in-memory doc is common in local dev.
+    try {
+      await this.documents.destroyDocument(id);
+      await this.documents.destroyChat(id);
+    } catch (err) {
+      logger.warn({ err, roomId: id }, 'ShareDB cleanup failed during room delete');
+    }
     const deleted = await this.repository.delete(id);
     if (!deleted) throw new NotFoundError(`Room ${id} not found`);
   }

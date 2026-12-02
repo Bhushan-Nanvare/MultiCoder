@@ -1,5 +1,6 @@
 import type { ExecutionResult } from '@/types/execution';
 import type { LastRunResult } from '@/types/room';
+import { theme } from '@/styles/theme';
 
 interface OutputPanelProps {
   result: ExecutionResult | null;
@@ -15,9 +16,9 @@ export function OutputPanel({ result, errorMessage, running, sharedResult }: Out
   return (
     <section
       style={{
-        background: '#020617',
-        borderTop: '1px solid #1f2937',
-        color: '#e2e8f0',
+        background: theme.bg.primary,
+        borderTop: `1px solid ${theme.border.default}`,
+        color: theme.text.primary,
         fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
         fontSize: 13,
         padding: '10px 16px',
@@ -52,7 +53,7 @@ export function OutputPanel({ result, errorMessage, running, sharedResult }: Out
           </>
         )}
         {showShared && sharedResult.triggeredByUsername && (
-          <span style={{ color: '#60a5fa' }}>
+          <span style={{ color: theme.colors.electricBlue }}>
             Run by @{sharedResult.triggeredByUsername} · {new Date(sharedResult.at).toLocaleTimeString()}
           </span>
         )}
@@ -71,10 +72,10 @@ export function OutputPanel({ result, errorMessage, running, sharedResult }: Out
       {!running && result && (
         <>
           {result.compileStderr && (
-            <Section title="compile stderr" color="#fbbf24" content={result.compileStderr} />
+            <Section title="compile stderr" color={theme.colors.acidLime} content={result.compileStderr} />
           )}
-          {result.stdout && <Section title="stdout" color="#86efac" content={result.stdout} />}
-          {result.stderr && <Section title="stderr" color="#f87171" content={result.stderr} />}
+          {result.stdout && <Section title="stdout" color={theme.success} content={result.stdout} />}
+          {result.stderr && <Section title="stderr" color={theme.error} content={result.stderr} />}
           {!result.stdout && !result.stderr && !result.compileStderr && (
             <p style={{ opacity: 0.5 }}>(no output)</p>
           )}
@@ -84,10 +85,10 @@ export function OutputPanel({ result, errorMessage, running, sharedResult }: Out
       {showShared && (
         <>
           {sharedResult.compileStderr && (
-            <Section title="compile stderr" color="#fbbf24" content={sharedResult.compileStderr} />
+            <Section title="compile stderr" color={theme.colors.acidLime} content={sharedResult.compileStderr} />
           )}
-          {sharedResult.stdout && <Section title="stdout" color="#86efac" content={sharedResult.stdout} />}
-          {sharedResult.stderr && <Section title="stderr" color="#f87171" content={sharedResult.stderr} />}
+          {sharedResult.stdout && <Section title="stdout" color={theme.success} content={sharedResult.stdout} />}
+          {sharedResult.stderr && <Section title="stderr" color={theme.error} content={sharedResult.stderr} />}
           {!sharedResult.stdout && !sharedResult.stderr && !sharedResult.compileStderr && (
             <p style={{ opacity: 0.5 }}>(no output)</p>
           )}

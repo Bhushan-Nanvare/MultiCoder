@@ -173,8 +173,20 @@ export class RealtimeDocumentService {
   }
 
   async destroyDocument(roomId: string): Promise<void> {
+    await this.deleteShareDbDoc(SHAREDB_COLLECTION, roomId, 'Deleted ShareDB room document');
+  }
+
+  async destroyChat(roomId: string): Promise<void> {
+    await this.deleteShareDbDoc(CHAT_COLLECTION, roomId, 'Deleted ShareDB chat document');
+  }
+
+  private async deleteShareDbDoc(
+    collection: string,
+    roomId: string,
+    successMessage: string,
+  ): Promise<void> {
     const connection = this.backend.connect();
-    const doc = connection.get(SHAREDB_COLLECTION, roomId);
+    const doc = connection.get(collection, roomId);
     try {
       await fetchDoc(doc);
       if (!doc.type) return;
@@ -184,7 +196,7 @@ export class RealtimeDocumentService {
           else resolve();
         });
       });
-      logger.info({ roomId }, 'Deleted ShareDB room document');
+      logger.info({ roomId, collection }, successMessage);
     } finally {
       connection.close();
     }

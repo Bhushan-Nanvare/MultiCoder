@@ -9,7 +9,6 @@ import { EditorToolbar } from '@/components/editor/EditorToolbar';
 import { OutputPanel } from '@/components/editor/OutputPanel';
 import { ChatPanel } from '@/components/chat/ChatPanel';
 import { HistoryPanel } from '@/components/history/HistoryPanel';
-import { PlagiarismPanel } from '@/components/plagiarism/PlagiarismPanel';
 import { FilePathModal } from '@/components/project/FilePathModal';
 import { FileTree } from '@/components/project/FileTree';
 import { GithubPanel } from '@/components/project/GithubPanel';
@@ -20,14 +19,15 @@ import { ReviewPanel } from '@/components/review/ReviewPanel';
 import { useAuth } from '@/auth/AuthContext';
 import { buildProjectArchive, downloadArchive, projectZipFilename } from '@/project/exportZip';
 import type { ExecutionResult, RunScope } from '@/types/execution';
-import type { PlagiarismResult } from '@/types/plagiarism';
 import type { ReviewResult } from '@/types/review';
 import type { Room, RoomMember, RoomVisibility } from '@/types/room';
+import { getRuntimeById } from '@/types/runtime';
 import type { SnapshotSummary } from '@/types/snapshot';
 import { useProjectDocument } from '@/realtime/useProjectDocument';
 import { useGithub } from '@/github/useGithub';
 import { useRoomChat } from '@/realtime/useRoomChat';
 import { useRoomPresence } from '@/realtime/useRoomPresence';
+import { theme } from '@/styles/theme';
 
 export function RoomPage(): JSX.Element {
   const { id } = useParams<{ id: string }>();
@@ -46,9 +46,6 @@ export function RoomPage(): JSX.Element {
   const [reviewResult, setReviewResult] = useState<ReviewResult | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewStreamChars, setReviewStreamChars] = useState(0);
-  const [checkingPlagiarism, setCheckingPlagiarism] = useState(false);
-  const [plagiarismResult, setPlagiarismResult] = useState<PlagiarismResult | null>(null);
-  const [plagiarismError, setPlagiarismError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [snapshots, setSnapshots] = useState<SnapshotSummary[]>([]);
   const [snapshotsLoading, setSnapshotsLoading] = useState(false);
@@ -446,28 +443,6 @@ export function RoomPage(): JSX.Element {
     setReviewStreamChars(0);
   }, []);
 
-  const handleCheckPlagiarism = useCallback(async (): Promise<void> => {
-    if (!room) return;
-    setCheckingPlagiarism(true);
-    setPlagiarismError(null);
-    setPlagiarismResult(null);
-    try {
-      // The server reads the submission from the room's own project, so there
-      // is nothing to send but the room id.
-      const result = await api.checkPlagiarism({ roomId: room.id });
-      setPlagiarismResult(result);
-    } catch (err: unknown) {
-      setPlagiarismError(err instanceof Error ? err.message : 'Plagiarism check failed');
-    } finally {
-      setCheckingPlagiarism(false);
-    }
-  }, [room]);
-
-  const handleDismissPlagiarism = useCallback(() => {
-    setPlagiarismResult(null);
-    setPlagiarismError(null);
-  }, []);
-
   const refreshSnapshots = useCallback(async (): Promise<void> => {
     if (!room) return;
     setSnapshotsLoading(true);
@@ -699,8 +674,8 @@ export function RoomPage(): JSX.Element {
         display: 'flex',
         flexDirection: 'column',
         height: '100vh',
-        background: '#020617',
-        color: '#e2e8f0',
+        background: theme.bg.primary,
+        color: theme.text.primary,
         fontFamily: 'system-ui, sans-serif',
       }}
     >
@@ -710,18 +685,18 @@ export function RoomPage(): JSX.Element {
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '12px 20px',
-          borderBottom: '1px solid #1e293b',
-          background: '#0b1220',
+          borderBottom: `2px solid ${theme.colors.acidLime}`,
+          background: theme.bg.header,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <Link to="/dashboard" style={{ color: '#60a5fa', textDecoration: 'none' }}>
+          <Link to="/dashboard" style={{ color: theme.colors.acidLime, textDecoration: 'none', fontWeight: 600 }}>
             ← Dashboard
           </Link>
           <div>
-            <div style={{ fontWeight: 600 }}>{room.name}</div>
+            <div style={{ fontWeight: 600, color: theme.text.primary }}>{room.name}</div>
             <div style={{ fontSize: 12, opacity: 0.6 }}>
-              {room.language} · {room.mode} · {room.id}
+              {getRuntimeById(room.language).name} · {room.id}
               {!canEdit ? ' · view only' : ''}
             </div>
           </div>
@@ -733,9 +708,9 @@ export function RoomPage(): JSX.Element {
               onChange={(event) => void handleVisibilityChange(event.target.value as RoomVisibility)}
               title="Who can open this room"
               style={{
-                background: '#0b1220',
-                color: '#e2e8f0',
-                border: '1px solid #334155',
+                background: theme.bg.primary,
+                color: theme.text.primary,
+                border: `1px solid ${theme.border.subtle}`,
                 borderRadius: 6,
                 padding: '6px 8px',
                 fontSize: 12,
@@ -751,9 +726,9 @@ export function RoomPage(): JSX.Element {
               type="button"
               onClick={handleToggleEditors}
               style={{
-                background: editorsOpen ? '#334155' : '#1e293b',
-                color: '#e2e8f0',
-                border: '1px solid #334155',
+                background: editorsOpen ? theme.bg.hover : theme.bg.tertiary,
+                color: theme.text.primary,
+                border: `1px solid ${theme.border.subtle}`,
                 borderRadius: 6,
                 padding: '6px 12px',
                 cursor: 'pointer',
@@ -768,9 +743,9 @@ export function RoomPage(): JSX.Element {
               type="button"
               onClick={login}
               style={{
-                background: '#1e293b',
-                color: '#e2e8f0',
-                border: '1px solid #334155',
+                background: theme.bg.tertiary,
+                color: theme.text.primary,
+                border: `1px solid ${theme.border.subtle}`,
                 borderRadius: 6,
                 padding: '6px 12px',
                 cursor: 'pointer',
@@ -783,11 +758,12 @@ export function RoomPage(): JSX.Element {
             type="button"
             onClick={handleCopyLink}
             style={{
-              background: '#1e293b',
-              color: '#e2e8f0',
-              border: '1px solid #334155',
+              background: theme.colors.electricBlue,
+              color: 'white',
+              border: 'none',
               borderRadius: 6,
               padding: '6px 12px',
+              fontWeight: 600,
               cursor: 'pointer',
             }}
           >
@@ -808,8 +784,6 @@ export function RoomPage(): JSX.Element {
         running={running}
         onReview={handleReview}
         reviewing={reviewing}
-        onCheckPlagiarism={handleCheckPlagiarism}
-        checkingPlagiarism={checkingPlagiarism}
         onToggleHistory={handleToggleHistory}
         historyOpen={historyOpen}
         onToggleChat={handleToggleChat}
@@ -819,8 +793,7 @@ export function RoomPage(): JSX.Element {
         showGithub={Boolean(room.isOwner)}
         onExport={handleExportZip}
         exporting={exporting}
-        showReview={room.canUseAiReview}
-        showPlagiarism={room.canUsePlagiarism}
+        showReview={true}
       />
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         <FileTree
@@ -856,7 +829,7 @@ export function RoomPage(): JSX.Element {
             onClose={closeTab}
           />
           {(treeError ?? exportError) && (
-            <div style={{ padding: '6px 12px', color: '#f87171', fontSize: 12, background: '#0f172a' }}>
+            <div style={{ padding: '6px 12px', color: theme.error, fontSize: 12, background: theme.bg.secondary }}>
               {treeError ?? exportError}
             </div>
           )}
@@ -867,7 +840,6 @@ export function RoomPage(): JSX.Element {
                 ref={editorRef}
                 roomId={room.id}
                 filePath={activeFilePath}
-                language={room.language}
                 docReady
                 remotePeers={presence.peers}
                 onLocalCursorChange={presence.updateCursor}
@@ -953,12 +925,6 @@ export function RoomPage(): JSX.Element {
         loading={reviewing}
         streamingChars={reviewStreamChars}
         onDismiss={handleDismissReview}
-      />
-      <PlagiarismPanel
-        result={plagiarismResult}
-        errorMessage={plagiarismError}
-        loading={checkingPlagiarism}
-        onDismiss={handleDismissPlagiarism}
       />
       <HistoryPanel
         open={historyOpen}

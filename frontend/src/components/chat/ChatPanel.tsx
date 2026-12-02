@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CHAT_MAX_MESSAGE_LENGTH, type ChatMessage } from '@/types/chat';
+import { theme } from '@/styles/theme';
 
 interface ChatPanelProps {
   open: boolean;
@@ -56,15 +57,15 @@ export function ChatPanel({
         right: 0,
         height: '100vh',
         width: 360,
-        background: '#0b1220',
-        borderLeft: '1px solid #1f2937',
-        color: '#e2e8f0',
+        background: theme.bg.secondary,
+        borderLeft: `2px solid ${theme.colors.acidLime}`,
+        color: theme.text.primary,
         fontFamily: 'system-ui, sans-serif',
         fontSize: 13,
         display: 'flex',
         flexDirection: 'column',
         zIndex: 20,
-        boxShadow: '-12px 0 24px rgba(0,0,0,0.4)',
+        boxShadow: `-12px 0 24px ${theme.bg.header}`,
       }}
     >
       <header
@@ -73,7 +74,8 @@ export function ChatPanel({
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '14px 16px',
-          borderBottom: '1px solid #1f2937',
+          borderBottom: `1px solid ${theme.border.default}`,
+          background: theme.bg.header,
         }}
       >
         <strong>Room chat</strong>
@@ -82,7 +84,7 @@ export function ChatPanel({
           onClick={onDismiss}
           style={{
             background: 'transparent',
-            color: '#94a3b8',
+            color: theme.text.secondary,
             border: 'none',
             cursor: 'pointer',
             fontSize: 16,
@@ -94,7 +96,7 @@ export function ChatPanel({
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px' }}>
         {status === 'connecting' && <p style={{ opacity: 0.7 }}>Connecting…</p>}
-        {status === 'error' && <p style={{ color: '#f87171' }}>{errorMessage}</p>}
+        {status === 'error' && <p style={{ color: theme.error }}>{errorMessage}</p>}
         {status === 'ready' && messages.length === 0 && (
           <p style={{ opacity: 0.6 }}>No messages yet.</p>
         )}
@@ -104,7 +106,7 @@ export function ChatPanel({
               <span
                 style={{
                   fontWeight: 600,
-                  color: message.userId === currentUserId ? '#60a5fa' : '#e2e8f0',
+                  color: message.userId === currentUserId ? theme.colors.acidLime : theme.text.primary,
                 }}
               >
                 {message.username}
@@ -120,12 +122,12 @@ export function ChatPanel({
       </div>
 
       {sendError && (
-        <div style={{ padding: '6px 16px', color: '#f87171', fontSize: 12 }}>{sendError}</div>
+        <div style={{ padding: '6px 16px', color: theme.error, fontSize: 12 }}>{sendError}</div>
       )}
 
       <form
         onSubmit={(event) => void handleSubmit(event)}
-        style={{ display: 'flex', gap: 8, padding: 12, borderTop: '1px solid #1f2937' }}
+        style={{ display: 'flex', gap: 8, padding: 12, borderTop: `1px solid ${theme.border.default}` }}
       >
         <input
           value={draft}
@@ -135,9 +137,9 @@ export function ChatPanel({
           placeholder={canPost ? 'Message the room' : 'Sign in to post'}
           style={{
             flex: 1,
-            background: '#0f172a',
-            color: '#e2e8f0',
-            border: '1px solid #334155',
+            background: theme.bg.primary,
+            color: theme.text.primary,
+            border: `1px solid ${theme.border.subtle}`,
             borderRadius: 6,
             padding: '8px 10px',
             fontSize: 13,
@@ -147,12 +149,13 @@ export function ChatPanel({
           type="submit"
           disabled={!canPost || sending || !draft.trim()}
           style={{
-            background: canPost && draft.trim() ? '#2563eb' : '#1f2937',
-            color: '#e2e8f0',
+            background: canPost && draft.trim() ? theme.colors.electricBlue : theme.bg.tertiary,
+            color: 'white',
             border: 'none',
             borderRadius: 6,
             padding: '8px 14px',
             fontSize: 13,
+            fontWeight: 600,
             cursor: canPost && draft.trim() ? 'pointer' : 'default',
           }}
         >

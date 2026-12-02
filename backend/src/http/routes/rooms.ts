@@ -11,7 +11,7 @@ const createRoomBody = z.object({
   language: z.enum(SUPPORTED_LANGUAGES).optional(),
   templateId: z.enum(PROJECT_TEMPLATE_IDS).optional(),
   visibility: z.enum(ROOM_VISIBILITIES).optional(),
-  mode: z.enum(ROOM_MODES).optional(),
+  // mode is always 'collaborate' now - assessment mode removed
 });
 
 const updateRoomBody = z.object({
@@ -54,7 +54,8 @@ export function buildRoomRouter({
     try {
       const body = createRoomBody.parse(req.body ?? {});
       if (!req.user) throw new AppError('Missing user', 500, 'INTERNAL_ERROR');
-      const room = await roomService.create({ ...body, ownerId: req.user.id });
+      // Always use 'collaborate' mode - assessment removed
+      const room = await roomService.create({ ...body, mode: 'collaborate', ownerId: req.user.id });
       res.status(201).json({ data: await roomService.toPublic(room, req.user.id) });
     } catch (err) {
       next(err);

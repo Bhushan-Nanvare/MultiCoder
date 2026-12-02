@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   ENTRY_POINT_BY_LANGUAGE,
+  STARTER_CONTENT_BY_LANGUAGE,
   MAX_FILE_BYTES,
   MAX_FILES_PER_ROOM,
   MAX_PROJECT_META_BYTES,
@@ -22,7 +23,7 @@ export function createEmptyProjectDocument(language: SupportedLanguage): Project
     version: PROJECT_DOCUMENT_VERSION,
     entryPoint,
     files: {
-      [entryPoint]: { content: '', language },
+      [entryPoint]: { content: STARTER_CONTENT_BY_LANGUAGE[language], language },
     },
   };
 }

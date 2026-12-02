@@ -6,6 +6,7 @@ import {
   getPathAncestors,
 } from '@/utils/fileTreeBuilder';
 import { getFileIcon, getFolderIcon } from '@/utils/fileIcons';
+import { theme } from '@/styles/theme';
 
 interface FileTreeProps {
   files: string[];
@@ -184,10 +185,10 @@ export function FileTree({
   return (
     <aside
       style={{
-        width: 240,
-        minWidth: 240,
-        borderRight: '1px solid #252526',
-        background: '#1e1e1e',
+        width: 260,
+        minWidth: 260,
+        borderRight: `1px solid ${theme.border.subtle}`,
+        background: theme.bg.primary,
         display: 'flex',
         flexDirection: 'column',
         minHeight: 0,
@@ -205,25 +206,36 @@ export function FileTree({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '8px 16px',
-          borderBottom: '1px solid #252526',
-          fontSize: 11,
-          fontWeight: 600,
-          letterSpacing: '0.5px',
-          textTransform: 'uppercase',
-          color: '#cccccc',
-          background: '#252526',
+          padding: `${theme.spacing.md} ${theme.spacing.lg}`,
+          borderBottom: `1px solid ${theme.border.subtle}`,
+          background: theme.bg.secondary,
         }}
       >
-        <span>Explorer</span>
+        <span
+          style={{
+            fontSize: theme.fontSize.sm,
+            fontWeight: theme.fontWeight.bold,
+            letterSpacing: '0.5px',
+            textTransform: 'uppercase',
+            color: theme.colors.acidLime,
+          }}
+        >
+          Files
+        </span>
         {!readOnly && (
-          <div style={{ display: 'flex', gap: 4 }}>
+          <div style={{ display: 'flex', gap: theme.spacing.xs }}>
             <button
               type="button"
               disabled={disabled}
               onClick={() => onNewFile(getParentFolder(selectedPath ?? ''))}
-              title="New File..."
-              style={headerButtonStyle(disabled)}
+              title="New File"
+              style={headerButtonStyle(disabled, false)}
+              onMouseEnter={(e) => {
+                if (!disabled) e.currentTarget.style.background = theme.interactive.primaryHover;
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'transparent';
+              }}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
                 <path d="M9.5 1.1l3.4 3.5.1.4v2h-1V6H8V2H3v11h4v1H2.5l-.5-.5v-12l.5-.5h6.7l.3.1zM9 2v3h2.9L9 2zm4 14h-1v-3H9v-1h3V9h1v3h3v1h-3v3z"/>
@@ -233,8 +245,14 @@ export function FileTree({
               type="button"
               disabled={disabled}
               onClick={() => onNewFolder(getParentFolder(selectedPath ?? ''))}
-              title="New Folder..."
-              style={headerButtonStyle(disabled)}
+              title="New Folder"
+              style={headerButtonStyle(disabled, false)}
+              onMouseEnter={(e) => {
+                if (!disabled) e.currentTarget.style.background = theme.interactive.primaryHover;
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'transparent';
+              }}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
                 <path d="M14.5 2H7.71l-.85-.85L6.51 1h-5l-.5.5v11l.5.5h13l.5-.5v-10L14.5 2zm-.51 8.49V13h-12V7h4.49l.35-.15.86-.86H14v1.5l-.01 4.9zm0-6.49h-6.5l-.35.15-.86.86H2v-3h4.29l.85.85.36.15H14l-.01.99z"/>
@@ -246,7 +264,7 @@ export function FileTree({
 
       {/* Filter */}
       {files.length > 5 && (
-        <div style={{ padding: '8px 16px 8px 20px' }}>
+        <div style={{ padding: theme.spacing.md }}>
           <input
             type="text"
             placeholder="Search files..."
@@ -255,22 +273,23 @@ export function FileTree({
             style={{
               width: '100%',
               boxSizing: 'border-box',
-              background: '#3c3c3c',
-              color: '#cccccc',
-              border: '1px solid #3c3c3c',
-              borderRadius: 2,
-              padding: '4px 8px',
-              fontSize: 13,
-              fontFamily: 'Consolas, "Courier New", monospace',
+              background: theme.bg.input,
+              color: theme.text.primary,
+              border: `1px solid ${theme.border.default}`,
+              borderRadius: theme.borderRadius.md,
+              padding: `${theme.spacing.sm} ${theme.spacing.md}`,
+              fontSize: theme.fontSize.sm,
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
               outline: 'none',
+              transition: theme.transitions.normal,
             }}
             onFocus={(e) => {
-              e.currentTarget.style.borderColor = '#007acc';
-              e.currentTarget.style.background = '#1e1e1e';
+              e.currentTarget.style.borderColor = theme.colors.acidLime;
+              e.currentTarget.style.boxShadow = theme.shadows.glow;
             }}
             onBlur={(e) => {
-              e.currentTarget.style.borderColor = '#3c3c3c';
-              e.currentTarget.style.background = '#3c3c3c';
+              e.currentTarget.style.borderColor = theme.border.default;
+              e.currentTarget.style.boxShadow = 'none';
             }}
           />
         </div>
@@ -282,7 +301,8 @@ export function FileTree({
           flex: 1,
           overflowY: 'auto',
           overflowX: 'hidden',
-          background: dropTarget === '__root__' ? '#094771' : '#1e1e1e',
+          background: dropTarget === '__root__' ? theme.bg.tertiary : theme.bg.primary,
+          transition: theme.transitions.normal,
         }}
       >
         {flatNodes.length === 0 && filterQuery && (
@@ -329,27 +349,28 @@ export function FileTree({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                height: 22,
-                paddingLeft: 8 + node.depth * 12,
-                paddingRight: 8,
+                height: 28,
+                paddingLeft: 8 + node.depth * 16,
+                paddingRight: theme.spacing.sm,
                 background: isDropTarget
-                  ? '#094771'
+                  ? theme.interactive.primary
                   : isActive
-                  ? '#37373d'
+                  ? theme.bg.tertiary
                   : isSelected
-                  ? '#2a2d2e'
+                  ? theme.bg.secondary
                   : 'transparent',
+                borderLeft: isActive ? `2px solid ${theme.colors.acidLime}` : '2px solid transparent',
                 cursor: disabled ? 'not-allowed' : 'pointer',
-                color: isActive ? '#ffffff' : '#cccccc',
-                fontSize: 13,
-                fontFamily: 'Consolas, "Courier New", monospace',
+                color: isActive ? theme.colors.acidLime : theme.text.primary,
+                fontSize: theme.fontSize.sm,
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                 userSelect: 'none',
                 opacity: isDragging ? 0.5 : 1,
-                transition: 'background-color 0.1s ease',
+                transition: theme.transitions.fast,
               }}
               onMouseEnter={(e) => {
                 if (!isActive && !isSelected && !isDropTarget) {
-                  e.currentTarget.style.background = '#2a2d2e';
+                  e.currentTarget.style.background = theme.bg.elevated;
                 }
               }}
               onMouseLeave={(e) => {
@@ -374,23 +395,30 @@ export function FileTree({
                     width: 16,
                     height: 16,
                     cursor: disabled ? 'not-allowed' : 'pointer',
-                    color: 'inherit',
+                    color: theme.text.secondary,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontSize: 10,
-                    marginRight: 2,
+                    marginRight: theme.spacing.xs,
+                    transition: theme.transitions.fast,
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!disabled) e.currentTarget.style.color = theme.colors.acidLime;
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.color = theme.text.secondary;
                   }}
                   title={isCollapsed ? 'Expand' : 'Collapse'}
                 >
                   {isCollapsed ? '▸' : '▾'}
                 </button>
               ) : (
-                <span style={{ width: 16, marginRight: 2 }} />
+                <span style={{ width: 16, marginRight: theme.spacing.xs }} />
               )}
 
               {/* Icon */}
-              <span style={{ fontSize: 16, marginRight: 6, lineHeight: 1, display: 'flex', alignItems: 'center' }}>
+              <span style={{ fontSize: 16, marginRight: theme.spacing.sm, lineHeight: 1, display: 'flex', alignItems: 'center' }}>
                 {isFolder ? getFolderIcon(!isCollapsed) : getFileIcon(node.name)}
               </span>
 
@@ -408,7 +436,14 @@ export function FileTree({
 
               {/* Entry point indicator */}
               {node.path === entryPoint && !isFolder && (
-                <span style={{ marginLeft: 4, fontSize: 10, opacity: 0.7 }}>▶</span>
+                <span style={{ 
+                  marginLeft: theme.spacing.xs, 
+                  fontSize: 10, 
+                  color: theme.colors.acidLime,
+                  fontWeight: theme.fontWeight.bold,
+                }}>
+                  ▶
+                </span>
               )}
             </div>
           );
@@ -423,19 +458,19 @@ export function FileTree({
             position: 'fixed',
             left: contextMenu.x,
             top: contextMenu.y,
-            background: '#252526',
-            border: '1px solid #454545',
-            borderRadius: 0,
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.5)',
+            background: theme.bg.tertiary,
+            border: `1px solid ${theme.border.default}`,
+            borderRadius: theme.borderRadius.lg,
+            boxShadow: theme.shadows.lg,
             zIndex: 1000,
             minWidth: 200,
-            padding: '4px 0',
-            fontSize: 13,
-            color: '#cccccc',
+            padding: `${theme.spacing.xs} 0`,
+            fontSize: theme.fontSize.sm,
+            color: theme.text.primary,
           }}
         >
           <ContextMenuItem
-            label="New File..."
+            label="New File"
             keybinding=""
             onClick={() => {
               onNewFile(contextMenu.isFolder ? contextMenu.path : getParentFolder(contextMenu.path));
@@ -443,14 +478,14 @@ export function FileTree({
             }}
           />
           <ContextMenuItem
-            label="New Folder..."
+            label="New Folder"
             keybinding=""
             onClick={() => {
               onNewFolder(contextMenu.isFolder ? contextMenu.path : getParentFolder(contextMenu.path));
               setContextMenu(null);
             }}
           />
-          <div style={{ height: 1, background: '#454545', margin: '4px 0' }} />
+          <div style={{ height: 1, background: theme.border.subtle, margin: `${theme.spacing.xs} 0` }} />
           <ContextMenuItem
             label="Rename"
             keybinding="F2"
@@ -492,39 +527,46 @@ function ContextMenuItem({
         justifyContent: 'space-between',
         width: '100%',
         background: 'transparent',
-        color: '#cccccc',
+        color: theme.text.primary,
         border: 'none',
-        padding: '6px 20px',
-        fontSize: 13,
+        padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
+        fontSize: theme.fontSize.sm,
         cursor: 'pointer',
         textAlign: 'left',
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        transition: theme.transitions.fast,
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.background = '#094771';
-        e.currentTarget.style.color = '#ffffff';
+        e.currentTarget.style.background = theme.interactive.primary;
+        e.currentTarget.style.color = theme.text.primary;
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.background = 'transparent';
-        e.currentTarget.style.color = '#cccccc';
+        e.currentTarget.style.color = theme.text.primary;
       }}
     >
       <span>{label}</span>
       {keybinding && (
-        <span style={{ fontSize: 11, opacity: 0.6, marginLeft: 20 }}>{keybinding}</span>
+        <span style={{ 
+          fontSize: theme.fontSize.xs, 
+          color: theme.text.tertiary,
+          marginLeft: theme.spacing.xl,
+        }}>
+          {keybinding}
+        </span>
       )}
     </button>
   );
 }
 
-function headerButtonStyle(disabled: boolean): CSSProperties {
+function headerButtonStyle(disabled: boolean, _isHovered: boolean): CSSProperties {
   return {
     background: 'transparent',
-    color: disabled ? '#6e6e6e' : '#cccccc',
+    color: disabled ? theme.text.tertiary : theme.colors.electricBlue,
     border: 'none',
-    borderRadius: 2,
-    width: 20,
-    height: 20,
+    borderRadius: theme.borderRadius.sm,
+    width: 24,
+    height: 24,
     cursor: disabled ? 'not-allowed' : 'pointer',
     fontSize: 16,
     lineHeight: 1,
@@ -532,5 +574,6 @@ function headerButtonStyle(disabled: boolean): CSSProperties {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
+    transition: theme.transitions.fast,
   };
 }

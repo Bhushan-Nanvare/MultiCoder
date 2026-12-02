@@ -32,9 +32,19 @@ export interface ImportPreview {
 }
 
 const EXTENSION_BY_LANGUAGE: Record<SupportedLanguage, string[]> = {
-  javascript: ['js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx'],
+  javascript: ['js', 'mjs', 'cjs', 'jsx'],
   python: ['py', 'pyi'],
-  cpp: ['cpp', 'cc', 'cxx', 'hpp', 'h', 'c'],
+  typescript: ['ts', 'tsx', 'mts', 'cts'],
+  java: ['java'],
+  cpp: ['cpp', 'cc', 'cxx', 'hpp', 'hh'],
+  c: ['c', 'h'],
+  go: ['go'],
+  rust: ['rs'],
+  php: ['php'],
+  ruby: ['rb'],
+  csharp: ['cs'],
+  swift: ['swift'],
+  kotlin: ['kt', 'kts'],
 };
 
 // Files and folders to ignore during import

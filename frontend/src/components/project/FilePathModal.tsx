@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isValidProjectPath } from '@/realtime/projectOps';
+import { theme } from '@/styles/theme';
 
 interface FilePathModalProps {
   open: boolean;
@@ -107,7 +108,7 @@ export function FilePathModal({
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(2, 6, 23, 0.72)',
+        background: 'rgba(3, 4, 7, 0.85)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -118,20 +119,20 @@ export function FilePathModal({
     >
       <div
         style={{
-          background: '#111827',
-          border: '1px solid #334155',
+          background: theme.bg.secondary,
+          border: `1px solid ${theme.border.subtle}`,
           borderRadius: 10,
           padding: 20,
           width: '100%',
           maxWidth: 420,
-          color: '#e2e8f0',
+          color: theme.text.primary,
         }}
         onClick={(event) => event.stopPropagation()}
       >
         <h2 style={{ margin: '0 0 12px', fontSize: 16 }}>{title}</h2>
         {parentFolder && (
           <p style={{ fontSize: 12, opacity: 0.75, margin: '0 0 12px' }}>
-            Creating in: <code style={{ background: '#0b1220', padding: '2px 6px', borderRadius: 4 }}>{parentFolder}</code>
+            Creating in: <code style={{ background: theme.bg.primary, padding: '2px 6px', borderRadius: 4, color: theme.colors.acidLime }}>{parentFolder}</code>
           </p>
         )}
         <label style={{ display: 'block', fontSize: 13, opacity: 0.75, marginBottom: 6 }}>
@@ -150,9 +151,9 @@ export function FilePathModal({
           style={{
             width: '100%',
             boxSizing: 'border-box',
-            background: '#0b1220',
-            color: '#e2e8f0',
-            border: '1px solid #334155',
+            background: theme.bg.primary,
+            color: theme.text.primary,
+            border: `1px solid ${theme.border.subtle}`,
             borderRadius: 6,
             padding: '8px 10px',
             fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
@@ -161,7 +162,7 @@ export function FilePathModal({
           autoFocus
         />
         {displayError && (
-          <p style={{ color: '#f87171', fontSize: 12, margin: '8px 0 0' }}>{displayError}</p>
+          <p style={{ color: theme.error, fontSize: 12, margin: '8px 0 0' }}>{displayError}</p>
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
           <button
@@ -169,9 +170,9 @@ export function FilePathModal({
             onClick={onClose}
             disabled={busy}
             style={{
-              background: '#1f2937',
-              color: '#e2e8f0',
-              border: '1px solid #334155',
+              background: theme.bg.tertiary,
+              color: theme.text.primary,
+              border: `1px solid ${theme.border.subtle}`,
               borderRadius: 6,
               padding: '6px 12px',
               cursor: busy ? 'wait' : 'pointer',
@@ -184,11 +185,12 @@ export function FilePathModal({
             onClick={handleSubmit}
             disabled={busy}
             style={{
-              background: busy ? '#1f2937' : '#2563eb',
-              color: '#e2e8f0',
+              background: busy ? theme.bg.tertiary : theme.colors.electricBlue,
+              color: 'white',
               border: 'none',
               borderRadius: 6,
               padding: '6px 12px',
+              fontWeight: 600,
               cursor: busy ? 'wait' : 'pointer',
             }}
           >

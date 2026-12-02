@@ -3,31 +3,24 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import {
-  SUPPORTED_LANGUAGES,
-  type ProjectTemplateId,
-  type ProjectTemplateSummary,
   type Room,
-  type RoomMode,
   type RoomVisibility,
   type SupportedLanguage,
 } from '@/types/room';
+import { RUNTIMES, getRuntimeById } from '@/types/runtime';
+import { theme } from '@/styles/theme';
 
 export function DashboardPage(): JSX.Element {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [rooms, setRooms] = useState<Room[]>([]);
-  const [templates, setTemplates] = useState<ProjectTemplateSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [language, setLanguage] = useState<SupportedLanguage>('javascript');
-  const [templateId, setTemplateId] = useState<ProjectTemplateId | ''>('');
   const [visibility, setVisibility] = useState<RoomVisibility>('link-edit');
-  const [mode, setMode] = useState<RoomMode>('collaborate');
-
-  const selectedTemplate = templates.find((template) => template.id === templateId);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,30 +36,10 @@ export function DashboardPage(): JSX.Element {
         if (!cancelled) setLoading(false);
       });
 
-    api
-      .listRoomTemplates()
-      .then((starterTemplates) => {
-        if (!cancelled) setTemplates(starterTemplates);
-      })
-      .catch(() => {
-        /* Blank create still works; picker lists only Blank. */
-      });
-
     return () => {
       cancelled = true;
     };
   }, []);
-
-  const handleTemplateChange = (value: string): void => {
-    if (value === '') {
-      setTemplateId('');
-      return;
-    }
-    const next = templates.find((template) => template.id === value);
-    if (!next) return;
-    setTemplateId(next.id);
-    setLanguage(next.language);
-  };
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -75,10 +48,8 @@ export function DashboardPage(): JSX.Element {
     try {
       const room = await api.createRoom({
         name: name.trim() || undefined,
-        language: selectedTemplate?.language ?? language,
+        language,
         visibility,
-        mode,
-        ...(templateId ? { templateId } : {}),
       });
       navigate(`/rooms/${room.id}`);
     } catch (err: unknown) {
@@ -95,12 +66,18 @@ export function DashboardPage(): JSX.Element {
     );
     if (!confirmed) return;
     setDeletingId(room.id);
-    setError(null);
+    setError(null); // Clear any previous errors
     try {
       await api.deleteRoom(room.id);
       setRooms((list) => list.filter((item) => item.id !== room.id));
+      // Successfully deleted, error stays null
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to delete room');
+      console.error('Delete room error:', err);
+      if (err instanceof Error) {
+        setError(`Failed to delete "${room.name}": ${err.message}`);
+      } else {
+        setError(`Failed to delete "${room.name}". Please try again.`);
+      }
     } finally {
       setDeletingId(null);
     }
@@ -112,8 +89,10 @@ export function DashboardPage(): JSX.Element {
         maxWidth: 720,
         margin: '0 auto',
         padding: '32px 24px',
-        color: '#e2e8f0',
+        color: theme.text.primary,
         fontFamily: 'system-ui, sans-serif',
+        minHeight: '100vh',
+        background: theme.bg.primary,
       }}
     >
       <header
@@ -124,7 +103,7 @@ export function DashboardPage(): JSX.Element {
           marginBottom: 8,
         }}
       >
-        <h1 style={{ margin: 0 }}>MultiCoder</h1>
+        <h1 style={{ margin: 0, color: theme.colors.acidLime }}>MultiCoder</h1>
         {user && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             {user.avatarUrl && (
@@ -133,7 +112,7 @@ export function DashboardPage(): JSX.Element {
                 alt=""
                 width={32}
                 height={32}
-                style={{ borderRadius: '50%' }}
+                style={{ borderRadius: '50%', border: `2px solid ${theme.colors.acidLime}` }}
               />
             )}
             <div style={{ textAlign: 'right' }}>
@@ -145,8 +124,8 @@ export function DashboardPage(): JSX.Element {
               onClick={() => void logout()}
               style={{
                 background: 'transparent',
-                color: '#94a3b8',
-                border: '1px solid #334155',
+                color: theme.text.secondary,
+                border: `1px solid ${theme.border.subtle}`,
                 borderRadius: 6,
                 padding: '4px 10px',
                 fontSize: 12,
@@ -164,55 +143,34 @@ export function DashboardPage(): JSX.Element {
         <h2 style={{ marginTop: 0 }}>Start a new room</h2>
         <form onSubmit={handleCreate} style={{ display: 'grid', gap: 12 }}>
           <label style={{ display: 'grid', gap: 4 }}>
-            <span>Name (optional)</span>
+            <span>Room Name (optional)</span>
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="e.g. Pairing session"
+              placeholder="e.g. My Awesome Project"
               style={inputStyle}
               maxLength={120}
             />
           </label>
           <label style={{ display: 'grid', gap: 4 }}>
-            <span>Template</span>
-            <select
-              value={templateId}
-              onChange={(event) => handleTemplateChange(event.target.value)}
-              style={inputStyle}
-            >
-              <option value="">Blank (empty project)</option>
-              {templates.map((template) => (
-                <option key={template.id} value={template.id}>
-                  {template.name} — {template.fileCount} file{template.fileCount === 1 ? '' : 's'}
-                </option>
-              ))}
-            </select>
-            {selectedTemplate && (
-              <span style={{ fontSize: 12, opacity: 0.7 }}>{selectedTemplate.description}</span>
-            )}
-          </label>
-          <label style={{ display: 'grid', gap: 4 }}>
-            <span>Language</span>
+            <span>Runtime</span>
             <select
               value={language}
               onChange={(event) => setLanguage(event.target.value as SupportedLanguage)}
               style={inputStyle}
-              disabled={Boolean(selectedTemplate)}
             >
-              {SUPPORTED_LANGUAGES.map((lang) => (
-                <option key={lang} value={lang}>
-                  {lang}
+              {RUNTIMES.map((runtime) => (
+                <option key={runtime.id} value={runtime.id}>
+                  {runtime.icon} {runtime.name}
                 </option>
               ))}
             </select>
-            {selectedTemplate && (
-              <span style={{ fontSize: 12, opacity: 0.7 }}>
-                Locked to {selectedTemplate.language} for this template.
-              </span>
-            )}
+            <span style={{ fontSize: 12, opacity: 0.7 }}>
+              {getRuntimeById(language).description}. Run uses this runtime for the entry file.
+            </span>
           </label>
           <label style={{ display: 'grid', gap: 4 }}>
-            <span>Who can open this room</span>
+            <span>Who can access this room</span>
             <select
               value={visibility}
               onChange={(event) => setVisibility(event.target.value as RoomVisibility)}
@@ -223,22 +181,6 @@ export function DashboardPage(): JSX.Element {
               <option value="private">Private — only you and invited editors</option>
             </select>
           </label>
-          <label style={{ display: 'grid', gap: 4 }}>
-            <span>Room mode</span>
-            <select
-              value={mode}
-              onChange={(event) => setMode(event.target.value as RoomMode)}
-              style={inputStyle}
-            >
-              <option value="collaborate">Collaborate — team project</option>
-              <option value="assessment">Assessment — you are reviewing someone</option>
-            </select>
-            <span style={{ fontSize: 12, opacity: 0.7 }}>
-              {mode === 'assessment'
-                ? 'Only you see AI review and the plagiarism check. Fixed once the room is created.'
-                : 'AI review is available to everyone in the room; no plagiarism check.'}
-            </span>
-          </label>
           <button type="submit" disabled={creating} style={buttonStyle}>
             {creating ? 'Creating…' : 'Create room'}
           </button>
@@ -248,8 +190,38 @@ export function DashboardPage(): JSX.Element {
       <section style={cardStyle}>
         <h2 style={{ marginTop: 0 }}>Your rooms</h2>
         {loading && <p>Loading…</p>}
-        {error && <p style={{ color: '#f87171' }}>{error}</p>}
-        {!loading && rooms.length === 0 && (
+        {error && (
+          <div style={{ 
+            padding: '12px', 
+            background: theme.bg.tertiary, 
+            border: `1px solid ${theme.error}`, 
+            borderRadius: 6,
+            marginBottom: 16,
+            color: theme.error,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}>
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: theme.error,
+                cursor: 'pointer',
+                fontSize: 18,
+                padding: '0 4px',
+                lineHeight: 1,
+              }}
+              aria-label="Dismiss error"
+            >
+              ×
+            </button>
+          </div>
+        )}
+        {!loading && rooms.length === 0 && !error && (
           <p style={{ opacity: 0.7 }}>No rooms yet — create one above.</p>
         )}
         <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
@@ -257,8 +229,8 @@ export function DashboardPage(): JSX.Element {
             <li
               key={room.id}
               style={{
-                background: '#0b1220',
-                border: '1px solid #1e293b',
+                background: theme.bg.primary,
+                border: `1px solid ${theme.border.default}`,
                 borderRadius: 6,
                 padding: '12px 14px',
                 display: 'flex',
@@ -269,7 +241,7 @@ export function DashboardPage(): JSX.Element {
               <div>
                 <div style={{ fontWeight: 600 }}>{room.name}</div>
                 <div style={{ fontSize: 12, opacity: 0.7 }}>
-                  {room.language} · {room.mode} · {room.visibility}
+                  {getRuntimeById(room.language).name} · {room.visibility}
                   {room.isEditor && !room.isOwner ? ' · editor' : ''}
                   {' · created '}
                   {new Date(room.createdAt).toLocaleString()}
@@ -283,8 +255,8 @@ export function DashboardPage(): JSX.Element {
                     onClick={() => void handleDeleteRoom(room)}
                     style={{
                       background: 'transparent',
-                      color: '#f87171',
-                      border: '1px solid #7f1d1d',
+                      color: theme.error,
+                      border: `1px solid ${theme.error}`,
                       borderRadius: 6,
                       padding: '4px 8px',
                       fontSize: 12,
@@ -294,7 +266,7 @@ export function DashboardPage(): JSX.Element {
                     {deletingId === room.id ? 'Deleting…' : 'Delete'}
                   </button>
                 )}
-                <Link to={`/rooms/${room.id}`} style={{ color: '#60a5fa' }}>
+                <Link to={`/rooms/${room.id}`} style={{ color: theme.colors.acidLime, fontWeight: 600, textDecoration: 'none' }}>
                   Open →
                 </Link>
               </div>
@@ -307,29 +279,30 @@ export function DashboardPage(): JSX.Element {
 }
 
 const cardStyle: CSSProperties = {
-  background: '#111827',
-  border: '1px solid #1f2937',
+  background: theme.bg.secondary,
+  border: `1px solid ${theme.border.default}`,
   borderRadius: 8,
   padding: 20,
   marginTop: 24,
 };
 
 const inputStyle: CSSProperties = {
-  background: '#0b1220',
-  color: '#e2e8f0',
-  border: '1px solid #334155',
+  background: theme.bg.primary,
+  color: theme.text.primary,
+  border: `1px solid ${theme.border.subtle}`,
   borderRadius: 6,
   padding: '8px 10px',
   fontSize: 14,
 };
 
 const buttonStyle: CSSProperties = {
-  background: '#2563eb',
+  background: theme.colors.electricBlue,
   color: 'white',
   border: 'none',
   borderRadius: 6,
   padding: '10px 14px',
   fontSize: 14,
+  fontWeight: 600,
   cursor: 'pointer',
   justifySelf: 'start',
 };

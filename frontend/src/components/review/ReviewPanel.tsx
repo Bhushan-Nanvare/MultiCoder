@@ -1,4 +1,5 @@
 import type { BugSeverity, ReviewResult } from '@/types/review';
+import { theme } from '@/styles/theme';
 
 interface ReviewPanelProps {
   result: ReviewResult | null;
@@ -9,9 +10,9 @@ interface ReviewPanelProps {
 }
 
 const severityColors: Record<BugSeverity, string> = {
-  low: '#facc15',
+  low: theme.colors.acidLime,
   medium: '#fb923c',
-  high: '#f87171',
+  high: theme.error,
 };
 
 export function ReviewPanel({
@@ -31,15 +32,15 @@ export function ReviewPanel({
         right: 0,
         height: '100vh',
         width: 420,
-        background: '#0b1220',
-        borderLeft: '1px solid #1f2937',
-        color: '#e2e8f0',
+        background: theme.bg.secondary,
+        borderLeft: `2px solid ${theme.colors.acidLime}`,
+        color: theme.text.primary,
         fontFamily: 'system-ui, sans-serif',
         fontSize: 13,
         display: 'flex',
         flexDirection: 'column',
         zIndex: 20,
-        boxShadow: '-12px 0 24px rgba(0,0,0,0.4)',
+        boxShadow: `-12px 0 24px ${theme.bg.header}`,
       }}
     >
       <header
@@ -48,7 +49,8 @@ export function ReviewPanel({
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '14px 18px',
-          borderBottom: '1px solid #1f2937',
+          borderBottom: `1px solid ${theme.border.default}`,
+          background: theme.bg.header,
         }}
       >
         <strong>AI code review</strong>
@@ -57,7 +59,7 @@ export function ReviewPanel({
           onClick={onDismiss}
           style={{
             background: 'transparent',
-            color: '#94a3b8',
+            color: theme.text.secondary,
             border: 'none',
             cursor: 'pointer',
             fontSize: 18,
@@ -79,7 +81,7 @@ export function ReviewPanel({
                   width: 8,
                   height: 8,
                   borderRadius: '50%',
-                  background: '#a78bfa',
+                  background: theme.colors.electricBlue,
                   marginRight: 8,
                   animation: 'pulse 1.4s ease-in-out infinite',
                 }}
@@ -88,8 +90,8 @@ export function ReviewPanel({
             </p>
             <div
               style={{
-                background: '#020617',
-                border: '1px solid #1e293b',
+                background: theme.bg.primary,
+                border: `1px solid ${theme.border.default}`,
                 borderRadius: 6,
                 padding: '8px 12px',
                 fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
@@ -106,7 +108,7 @@ export function ReviewPanel({
         )}
 
         {errorMessage && !loading && (
-          <pre style={{ color: '#f87171', whiteSpace: 'pre-wrap' }}>{errorMessage}</pre>
+          <pre style={{ color: theme.error, whiteSpace: 'pre-wrap' }}>{errorMessage}</pre>
         )}
 
         {result && !loading && (
@@ -181,15 +183,15 @@ export function ReviewPanel({
 }
 
 function ScoreBadge({ score }: { score: number }): JSX.Element {
-  const color = score >= 90 ? '#86efac' : score >= 70 ? '#facc15' : '#f87171';
+  const color = score >= 90 ? theme.success : score >= 70 ? theme.colors.acidLime : theme.error;
   return (
     <div
       style={{
         display: 'inline-flex',
         alignItems: 'baseline',
         gap: 6,
-        background: '#020617',
-        border: `1px solid ${color}`,
+        background: theme.bg.primary,
+        border: `2px solid ${color}`,
         padding: '6px 14px',
         borderRadius: 999,
       }}
@@ -206,10 +208,11 @@ function KeyValueRow({ label, value }: { label: string; value: string }): JSX.El
       <span style={{ opacity: 0.6, width: 130 }}>{label}</span>
       <code
         style={{
-          background: '#020617',
+          background: theme.bg.primary,
           padding: '1px 6px',
           borderRadius: 4,
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+          color: theme.colors.acidLime,
         }}
       >
         {value}
@@ -252,8 +255,8 @@ const listStyle: React.CSSProperties = {
 };
 
 const liStyle: React.CSSProperties = {
-  background: '#0f172a',
-  border: '1px solid #1e293b',
+  background: theme.bg.primary,
+  border: `1px solid ${theme.border.default}`,
   borderRadius: 6,
   padding: '8px 10px',
   lineHeight: 1.45,

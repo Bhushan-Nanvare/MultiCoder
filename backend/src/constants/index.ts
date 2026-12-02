@@ -12,7 +12,21 @@ export const SHAREDB_WS_PATH = '/sharedb';
 
 export const DEFAULT_ROOM_LANGUAGE = 'javascript';
 
-export const SUPPORTED_LANGUAGES = ['javascript', 'python', 'cpp'] as const;
+export const SUPPORTED_LANGUAGES = [
+  'javascript',
+  'python',
+  'typescript',
+  'java',
+  'cpp',
+  'c',
+  'go',
+  'rust',
+  'php',
+  'ruby',
+  'csharp',
+  'swift',
+  'kotlin',
+] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
 /** Default preserves today's invite-link editing behavior. */
@@ -115,7 +129,34 @@ export const PROJECT_DOCUMENT_VERSION = 2 as const;
 export const ENTRY_POINT_BY_LANGUAGE: Record<SupportedLanguage, string> = {
   javascript: 'main.js',
   python: 'main.py',
+  typescript: 'main.ts',
+  java: 'Main.java',
   cpp: 'main.cpp',
+  c: 'main.c',
+  go: 'main.go',
+  rust: 'main.rs',
+  php: 'main.php',
+  ruby: 'main.rb',
+  csharp: 'Program.cs',
+  swift: 'main.swift',
+  kotlin: 'Main.kt',
+};
+
+/** Seeded into a new room so Run works without an empty-file error. */
+export const STARTER_CONTENT_BY_LANGUAGE: Record<SupportedLanguage, string> = {
+  javascript: "console.log('hello');\n",
+  python: "print('hello')\n",
+  typescript: "console.log('hello');\n",
+  java: 'public class Main {\n  public static void main(String[] args) {\n    System.out.println("hello");\n  }\n}\n',
+  cpp: '#include <iostream>\n\nint main() {\n  std::cout << "hello\\n";\n  return 0;\n}\n',
+  c: '#include <stdio.h>\n\nint main(void) {\n  printf("hello\\n");\n  return 0;\n}\n',
+  go: 'package main\n\nimport "fmt"\n\nfunc main() {\n  fmt.Println("hello")\n}\n',
+  rust: 'fn main() {\n  println!("hello");\n}\n',
+  php: "<?php\necho \"hello\\n\";\n",
+  ruby: "puts 'hello'\n",
+  csharp: 'using System;\n\nclass Program {\n  static void Main() {\n    Console.WriteLine("hello");\n  }\n}\n',
+  swift: 'print("hello")\n',
+  kotlin: 'fun main() {\n  println("hello")\n}\n',
 };
 
 export const MAX_FILES_PER_ROOM = 200; // Raised from 50

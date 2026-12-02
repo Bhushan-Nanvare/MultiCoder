@@ -133,8 +133,10 @@ export class PrismaRoomRepository implements RoomRepository {
     try {
       await this.prisma.room.delete({ where: { id } });
       return true;
-    } catch {
-      return false;
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      if (code === 'P2025') return false;
+      throw err;
     }
   }
 }

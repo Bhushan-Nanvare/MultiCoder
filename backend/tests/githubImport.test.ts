@@ -17,7 +17,7 @@ const entry = (overrides: Partial<GithubTreeEntry> & { path: string }): GithubTr
 
 describe('selectImportableEntries', () => {
   it('keeps text blobs and drops directories', () => {
-    const selected = selectImportableEntries([
+    const { selected } = selectImportableEntries([
       entry({ path: 'src', type: 'tree' }),
       entry({ path: 'src/index.js' }),
     ]);
@@ -25,7 +25,7 @@ describe('selectImportableEntries', () => {
   });
 
   it('drops binaries by extension', () => {
-    const selected = selectImportableEntries([
+    const { selected } = selectImportableEntries([
       entry({ path: 'logo.png' }),
       entry({ path: 'bundle.zip' }),
       entry({ path: 'readme.md' }),
@@ -34,7 +34,7 @@ describe('selectImportableEntries', () => {
   });
 
   it('drops files above the per-file limit', () => {
-    const selected = selectImportableEntries([
+    const { selected } = selectImportableEntries([
       entry({ path: 'big.js', size: MAX_FILE_BYTES + 1 }),
       entry({ path: 'small.js', size: MAX_FILE_BYTES }),
     ]);
@@ -42,7 +42,7 @@ describe('selectImportableEntries', () => {
   });
 
   it('drops paths that escape the project', () => {
-    const selected = selectImportableEntries([
+    const { selected } = selectImportableEntries([
       entry({ path: '../etc/passwd' }),
       entry({ path: 'ok.js' }),
     ]);
@@ -53,7 +53,7 @@ describe('selectImportableEntries', () => {
     const many = Array.from({ length: MAX_FILES_PER_ROOM + 10 }, (_, index) =>
       entry({ path: `file${String(index).padStart(3, '0')}.js` }),
     );
-    expect(selectImportableEntries(many)).toHaveLength(MAX_FILES_PER_ROOM);
+    expect(selectImportableEntries(many).selected).toHaveLength(MAX_FILES_PER_ROOM);
   });
 });
 
