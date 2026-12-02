@@ -63,7 +63,11 @@ export function RoomPage(): JSX.Element {
   const [treeBusy, setTreeBusy] = useState(false);
   const [runScope, setRunScope] = useState<RunScope>('project');
   const [newFileOpen, setNewFileOpen] = useState(false);
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newFileParentFolder, setNewFileParentFolder] = useState<string | null>(null);
+  const [newFolderParentFolder, setNewFolderParentFolder] = useState<string | null>(null);
   const [renamePath, setRenamePath] = useState<string | null>(null);
+  const [renameIsFolder, setRenameIsFolder] = useState(false);
   const [editorsOpen, setEditorsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [githubOpen, setGithubOpen] = useState(false);
@@ -148,6 +152,7 @@ export function RoomPage(): JSX.Element {
       try {
         await project.addFile(path, room.language);
         setNewFileOpen(false);
+        setNewFileParentFolder(null);
         openFile(path);
       } catch (err: unknown) {
         setTreeError(err instanceof Error ? err.message : 'Failed to add file');
@@ -158,42 +163,149 @@ export function RoomPage(): JSX.Element {
     [room, canEdit, project.addFile, openFile],
   );
 
+  const handleCreateFolder = useCallback(
+    async (folderPath: string): Promise<void> => {
+      if (!room || !canEdit) return;
+      setTreeBusy(true);
+      setTreeError(null);
+      try {
+        // Create a .gitkeep file to represent the folder
+        const gitkeepPath = `${folderPath}/.gitkeep`;
+        await project.addFile(gitkeepPath, room.language, '');
+        setNewFolderOpen(false);
+        setNewFolderParentFolder(null);
+      } catch (err: unknown) {
+        setTreeError(err instanceof Error ? err.message : 'Failed to create folder');
+      } finally {
+        setTreeBusy(false);
+      }
+    },
+    [room, canEdit, project.addFile],
+  );
+
   const handleRenameFile = useCallback(
     async (newPath: string): Promise<void> => {
       if (!renamePath) return;
       setTreeBusy(true);
       setTreeError(null);
       try {
-        await project.renameFile(renamePath, newPath);
-        setOpenTabs((tabs) => tabs.map((tab) => (tab === renamePath ? newPath : tab)));
-        setActiveFilePath((current) => (current === renamePath ? newPath : current));
+        if (renameIsFolder) {
+          await project.renameFolder(renamePath, newPath);
+          // Update all open tabs that were inside the renamed folder
+          setOpenTabs((tabs) =>
+            tabs.map((tab) => {
+              if (tab.startsWith(renamePath + '/')) {
+                return newPath + tab.slice(renamePath.length);
+              }
+              return tab;
+            }),
+          );
+          // Update active file if it was inside the renamed folder
+          setActiveFilePath((current) => {
+            if (current.startsWith(renamePath + '/')) {
+              return newPath + current.slice(renamePath.length);
+            }
+            return current;
+          });
+        } else {
+          await project.renameFile(renamePath, newPath);
+          setOpenTabs((tabs) => tabs.map((tab) => (tab === renamePath ? newPath : tab)));
+          setActiveFilePath((current) => (current === renamePath ? newPath : current));
+        }
         setRenamePath(null);
+        setRenameIsFolder(false);
       } catch (err: unknown) {
-        setTreeError(err instanceof Error ? err.message : 'Failed to rename file');
+        setTreeError(err instanceof Error ? err.message : 'Failed to rename');
       } finally {
         setTreeBusy(false);
       }
     },
-    [renamePath, project.renameFile],
+    [renamePath, renameIsFolder, project],
   );
 
   const handleDeleteFile = useCallback(
-    async (path: string): Promise<void> => {
-      if (project.files.length <= 1) return;
-      const confirmed = window.confirm(`Delete ${path}? This cannot be undone.`);
+    async (path: string, isFolder: boolean): Promise<void> => {
+      if (!canEdit) return;
+
+      const confirmMessage = isFolder
+        ? `Delete folder "${path}" and all files inside? This cannot be undone.`
+        : `Delete ${path}? This cannot be undone.`;
+
+      const confirmed = window.confirm(confirmMessage);
       if (!confirmed) return;
+
       setTreeBusy(true);
       setTreeError(null);
       try {
-        await project.deleteFile(path);
-        setOpenTabs((tabs) => tabs.filter((tab) => tab !== path));
+        if (isFolder) {
+          await project.deleteFolder(path);
+          // Close all tabs inside the deleted folder
+          setOpenTabs((tabs) => tabs.filter((tab) => !tab.startsWith(path + '/')));
+          // Update active file if it was inside deleted folder
+          setActiveFilePath((current) => {
+            if (current.startsWith(path + '/')) {
+              return project.entryPoint;
+            }
+            return current;
+          });
+        } else {
+          if (project.files.length <= 1) return;
+          await project.deleteFile(path);
+          setOpenTabs((tabs) => tabs.filter((tab) => tab !== path));
+        }
       } catch (err: unknown) {
-        setTreeError(err instanceof Error ? err.message : 'Failed to delete file');
+        setTreeError(err instanceof Error ? err.message : 'Failed to delete');
       } finally {
         setTreeBusy(false);
       }
     },
-    [project.files.length, project.deleteFile],
+    [canEdit, project],
+  );
+
+  const handleMoveItem = useCallback(
+    async (sourcePath: string, targetFolder: string | null): Promise<void> => {
+      if (!canEdit) return;
+      setTreeBusy(true);
+      setTreeError(null);
+      try {
+        await project.moveItem(sourcePath, targetFolder);
+        
+        // Calculate new path
+        const fileName = sourcePath.includes('/')
+          ? sourcePath.slice(sourcePath.lastIndexOf('/') + 1)
+          : sourcePath;
+        const newPath = targetFolder ? `${targetFolder}/${fileName}` : fileName;
+
+        // If it's a folder, update all nested files in tabs
+        const isFolder = !project.files.includes(sourcePath);
+        if (isFolder) {
+          const prefix = sourcePath + '/';
+          setOpenTabs((tabs) =>
+            tabs.map((tab) => {
+              if (tab.startsWith(prefix)) {
+                return newPath + tab.slice(sourcePath.length);
+              }
+              return tab;
+            }),
+          );
+          setActiveFilePath((current) => {
+            if (current.startsWith(prefix)) {
+              return newPath + current.slice(sourcePath.length);
+            }
+            return current;
+          });
+        } else {
+          // Single file
+          setOpenTabs((tabs) => tabs.map((tab) => (tab === sourcePath ? newPath : tab)));
+          setActiveFilePath((current) => (current === sourcePath ? newPath : current));
+        }
+      } catch (err: unknown) {
+        setTreeError(err instanceof Error ? err.message : 'Failed to move');
+      } finally {
+        setTreeBusy(false);
+      }
+    },
+    [canEdit, project],
   );
 
   const handleEntryPointChange = useCallback(
@@ -718,15 +830,23 @@ export function RoomPage(): JSX.Element {
           disabled={project.status !== 'ready' || treeBusy}
           readOnly={!canEdit}
           onSelect={openFile}
-          onNewFile={() => {
+          onNewFile={(parentFolder) => {
             setTreeError(null);
+            setNewFileParentFolder(parentFolder);
             setNewFileOpen(true);
           }}
-          onRename={(path) => {
+          onNewFolder={(parentFolder) => {
+            setTreeError(null);
+            setNewFolderParentFolder(parentFolder);
+            setNewFolderOpen(true);
+          }}
+          onRename={(path, isFolder) => {
             setTreeError(null);
             setRenamePath(path);
+            setRenameIsFolder(isFolder);
           }}
           onDelete={handleDeleteFile}
+          onMove={handleMoveItem}
         />
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <TabBar
@@ -779,24 +899,45 @@ export function RoomPage(): JSX.Element {
         existingPaths={project.files}
         busy={treeBusy}
         error={treeError}
+        isFolder={false}
+        parentFolder={newFileParentFolder}
         onSubmit={handleCreateFile}
         onClose={() => {
           setNewFileOpen(false);
+          setNewFileParentFolder(null);
+          setTreeError(null);
+        }}
+      />
+      <FilePathModal
+        open={newFolderOpen}
+        title="New folder"
+        submitLabel="Create"
+        existingPaths={project.files}
+        busy={treeBusy}
+        error={treeError}
+        isFolder={true}
+        parentFolder={newFolderParentFolder}
+        onSubmit={handleCreateFolder}
+        onClose={() => {
+          setNewFolderOpen(false);
+          setNewFolderParentFolder(null);
           setTreeError(null);
         }}
       />
       <FilePathModal
         open={renamePath !== null}
-        title="Rename file"
+        title={renameIsFolder ? 'Rename folder' : 'Rename file'}
         submitLabel="Rename"
         initialPath={renamePath ?? ''}
         existingPaths={project.files}
         ignorePath={renamePath ?? undefined}
         busy={treeBusy}
         error={treeError}
+        isFolder={renameIsFolder}
         onSubmit={handleRenameFile}
         onClose={() => {
           setRenamePath(null);
+          setRenameIsFolder(false);
           setTreeError(null);
         }}
       />

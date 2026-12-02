@@ -34,3 +34,11 @@ coverage/
 # Misc
 .cache/
 .parcel-cache/
+
+# AI-related files
+repomix-output.txt
+repomix.config.json
+REPOMIX-SUMMARY.md
+**/FILE_TREE_IMPLEMENTATION.md
+*.repomix.log
+repomix-final.log

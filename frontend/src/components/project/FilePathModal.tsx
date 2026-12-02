@@ -10,6 +10,8 @@ interface FilePathModalProps {
   ignorePath?: string;
   busy?: boolean;
   error?: string | null;
+  isFolder?: boolean;
+  parentFolder?: string | null;
   onSubmit: (path: string) => void;
   onClose: () => void;
 }
@@ -23,6 +25,8 @@ export function FilePathModal({
   ignorePath,
   busy = false,
   error,
+  isFolder = false,
+  parentFolder = null,
   onSubmit,
   onClose,
 }: FilePathModalProps): JSX.Element | null {
@@ -39,23 +43,62 @@ export function FilePathModal({
   if (!open) return null;
 
   const handleSubmit = (): void => {
-    const trimmed = path.trim();
+    let trimmed = path.trim();
+    
+    // If parent folder provided, prepend it
+    if (parentFolder && !trimmed.includes('/')) {
+      trimmed = `${parentFolder}/${trimmed}`;
+    }
+    
     if (!isValidProjectPath(trimmed)) {
       setLocalError('Use a relative path like main.js or src/helper.js');
       return;
     }
+
+    // For folders, ensure no trailing slash
+    if (isFolder && trimmed.endsWith('/')) {
+      trimmed = trimmed.slice(0, -1);
+    }
+
+    // Check for existing path conflicts
     const taken = existingPaths.some(
-      (existing) => existing === trimmed && existing !== ignorePath,
+      (existing) => {
+        if (existing === ignorePath) return false;
+        
+        // Exact match
+        if (existing === trimmed) return true;
+        
+        // For folders, check if any file starts with this path
+        if (isFolder && existing.startsWith(trimmed + '/')) return true;
+        
+        return false;
+      }
     );
+
     if (taken) {
-      setLocalError('A file with that path already exists');
+      setLocalError(isFolder ? 'A folder with that path already exists' : 'A file with that path already exists');
       return;
     }
+
+    // Check if path would conflict with existing folder
+    if (!isFolder) {
+      const wouldConflictWithFolder = existingPaths.some(existing => 
+        existing.startsWith(trimmed + '/')
+      );
+      if (wouldConflictWithFolder) {
+        setLocalError('Cannot create file: a folder with that name exists');
+        return;
+      }
+    }
+
     setLocalError(null);
     onSubmit(trimmed);
   };
 
   const displayError = localError ?? error;
+  const placeholder = parentFolder 
+    ? (isFolder ? 'utils' : 'helper.js')
+    : (isFolder ? 'src' : 'src/helper.js');
 
   return (
     <div
@@ -86,8 +129,13 @@ export function FilePathModal({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 style={{ margin: '0 0 12px', fontSize: 16 }}>{title}</h2>
+        {parentFolder && (
+          <p style={{ fontSize: 12, opacity: 0.75, margin: '0 0 12px' }}>
+            Creating in: <code style={{ background: '#0b1220', padding: '2px 6px', borderRadius: 4 }}>{parentFolder}</code>
+          </p>
+        )}
         <label style={{ display: 'block', fontSize: 13, opacity: 0.75, marginBottom: 6 }}>
-          File path
+          {isFolder ? 'Folder' : 'File'} {parentFolder ? 'name' : 'path'}
         </label>
         <input
           type="text"
@@ -98,7 +146,7 @@ export function FilePathModal({
             if (event.key === 'Enter') handleSubmit();
             if (event.key === 'Escape') onClose();
           }}
-          placeholder="src/helper.js"
+          placeholder={placeholder}
           style={{
             width: '100%',
             boxSizing: 'border-box',
