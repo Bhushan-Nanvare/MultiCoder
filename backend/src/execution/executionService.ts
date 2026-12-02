@@ -21,7 +21,17 @@ interface LanguageMapping {
 const LANGUAGE_MAPPINGS: Record<SupportedLanguage, LanguageMapping> = {
   javascript: { pistonLanguage: 'javascript', fileName: 'main.js' },
   python: { pistonLanguage: 'python', fileName: 'main.py' },
+  typescript: { pistonLanguage: 'typescript', fileName: 'main.ts' },
+  java: { pistonLanguage: 'java', fileName: 'Main.java' },
   cpp: { pistonLanguage: 'cpp', fileName: 'main.cpp' },
+  c: { pistonLanguage: 'c', fileName: 'main.c' },
+  go: { pistonLanguage: 'go', fileName: 'main.go' },
+  rust: { pistonLanguage: 'rust', fileName: 'main.rs' },
+  php: { pistonLanguage: 'php', fileName: 'main.php' },
+  ruby: { pistonLanguage: 'ruby', fileName: 'main.rb' },
+  csharp: { pistonLanguage: 'csharp', fileName: 'Program.cs' },
+  swift: { pistonLanguage: 'swift', fileName: 'main.swift' },
+  kotlin: { pistonLanguage: 'kotlin', fileName: 'Main.kt' },
 };
 
 /**
@@ -31,7 +41,7 @@ const LANGUAGE_MAPPINGS: Record<SupportedLanguage, LanguageMapping> = {
  * silent breakage when Piston rotates default versions.
  */
 export class ExecutionService {
-  private versions: Record<SupportedLanguage, string> | null = null;
+  private versions: Partial<Record<SupportedLanguage, string>> | null = null;
   private initPromise: Promise<void> | null = null;
 
   constructor(private readonly piston: PistonClient) {}
@@ -52,15 +62,22 @@ export class ExecutionService {
             (runtime.aliases ?? []).includes(mapping.pistonLanguage),
         );
         if (!match) {
-          throw new AppError(
-            `Piston has no runtime for language "${lang}" (looked for "${mapping.pistonLanguage}")`,
-            500,
-            'EXECUTION_RUNTIME_MISSING',
+          logger.warn(
+            { lang, pistonLanguage: mapping.pistonLanguage },
+            'Piston has no runtime for this language; Run will be unavailable until it is installed',
           );
+          continue;
         }
         resolved[lang] = match.version;
       }
-      this.versions = resolved as Record<SupportedLanguage, string>;
+      if (Object.keys(resolved).length === 0) {
+        throw new AppError(
+          'Piston has no matching runtimes for any supported language',
+          500,
+          'EXECUTION_RUNTIME_MISSING',
+        );
+      }
+      this.versions = resolved;
       logger.info({ versions: this.versions }, 'Resolved Piston runtime versions');
     })();
 
@@ -95,6 +112,13 @@ export class ExecutionService {
 
     const mapping = LANGUAGE_MAPPINGS[request.language];
     const version = this.versions[request.language];
+    if (!version) {
+      throw new AppError(
+        `Run is not available for ${request.language} on this Piston instance`,
+        503,
+        'EXECUTION_RUNTIME_MISSING',
+      );
+    }
 
     const startedAt = Date.now();
     const response = await this.piston.execute({

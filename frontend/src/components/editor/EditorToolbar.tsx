@@ -1,6 +1,8 @@
 import type { SupportedLanguage } from '@/types/room';
 import type { RunScope } from '@/types/execution';
 import { EntryPointPicker } from '@/components/project/EntryPointPicker';
+import { getRuntimeById } from '@/types/runtime';
+import { theme } from '@/styles/theme';
 
 interface EditorToolbarProps {
   language: SupportedLanguage;
@@ -14,11 +16,17 @@ interface EditorToolbarProps {
   running: boolean;
   onReview: () => void;
   reviewing: boolean;
-  onCheckPlagiarism: () => void;
-  checkingPlagiarism: boolean;
   onToggleHistory: () => void;
   historyOpen: boolean;
+  onToggleChat: () => void;
+  chatOpen: boolean;
+  onToggleGithub: () => void;
+  githubOpen: boolean;
+  showGithub?: boolean;
+  onExport: () => void;
+  exporting: boolean;
   readOnly?: boolean;
+  showReview?: boolean;
 }
 
 export function EditorToolbar({
@@ -33,11 +41,17 @@ export function EditorToolbar({
   running,
   onReview,
   reviewing,
-  onCheckPlagiarism,
-  checkingPlagiarism,
   onToggleHistory,
   historyOpen,
+  onToggleChat,
+  chatOpen,
+  onToggleGithub,
+  githubOpen,
+  showGithub = false,
+  onExport,
+  exporting,
   readOnly = false,
+  showReview = true,
 }: EditorToolbarProps): JSX.Element {
   return (
     <div
@@ -46,22 +60,23 @@ export function EditorToolbar({
         alignItems: 'center',
         gap: 12,
         padding: '8px 16px',
-        background: '#111827',
-        borderBottom: '1px solid #1f2937',
-        color: '#e2e8f0',
+        background: theme.bg.secondary,
+        borderBottom: `1px solid ${theme.border.default}`,
+        color: theme.text.primary,
         fontSize: 13,
       }}
     >
       <span style={{ opacity: 0.65 }}>Language:</span>
       <code
         style={{
-          background: '#0b1220',
+          background: theme.bg.primary,
           padding: '2px 8px',
           borderRadius: 4,
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+          color: theme.colors.acidLime,
         }}
       >
-        {language}
+        {getRuntimeById(language).name}
       </code>
       <EntryPointPicker
         files={entryPointFiles}
@@ -72,7 +87,7 @@ export function EditorToolbar({
       <div
         style={{
           display: 'inline-flex',
-          border: '1px solid #334155',
+          border: `1px solid ${theme.border.subtle}`,
           borderRadius: 6,
           overflow: 'hidden',
         }}
@@ -81,8 +96,8 @@ export function EditorToolbar({
           type="button"
           onClick={() => onRunScopeChange('project')}
           style={{
-            background: runScope === 'project' ? '#1e3a5f' : '#0b1220',
-            color: '#e2e8f0',
+            background: runScope === 'project' ? theme.colors.electricBlue : theme.bg.primary,
+            color: theme.text.primary,
             border: 'none',
             padding: '4px 10px',
             fontSize: 12,
@@ -95,8 +110,8 @@ export function EditorToolbar({
           type="button"
           onClick={() => onRunScopeChange('file')}
           style={{
-            background: runScope === 'file' ? '#1e3a5f' : '#0b1220',
-            color: '#e2e8f0',
+            background: runScope === 'file' ? theme.colors.electricBlue : theme.bg.primary,
+            color: theme.text.primary,
             border: 'none',
             padding: '4px 10px',
             fontSize: 12,
@@ -107,13 +122,61 @@ export function EditorToolbar({
         </button>
       </div>
       <div style={{ flex: 1 }} />
+      {showGithub && (
+        <button
+          type="button"
+          onClick={onToggleGithub}
+          style={{
+            background: githubOpen ? theme.bg.hover : theme.bg.tertiary,
+            color: theme.text.primary,
+            border: `1px solid ${theme.border.subtle}`,
+            borderRadius: 6,
+            padding: '6px 14px',
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          GitHub
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={onToggleChat}
+        style={{
+          background: chatOpen ? theme.bg.hover : theme.bg.tertiary,
+          color: theme.text.primary,
+          border: `1px solid ${theme.border.subtle}`,
+          borderRadius: 6,
+          padding: '6px 14px',
+          fontSize: 13,
+          cursor: 'pointer',
+        }}
+      >
+        Chat
+      </button>
+      <button
+        type="button"
+        onClick={onExport}
+        disabled={exporting}
+        style={{
+          background: theme.bg.tertiary,
+          color: theme.text.primary,
+          border: `1px solid ${theme.border.subtle}`,
+          borderRadius: 6,
+          padding: '6px 14px',
+          fontSize: 13,
+          cursor: exporting ? 'wait' : 'pointer',
+        }}
+      >
+        {exporting ? 'Preparing…' : 'Download ZIP'}
+      </button>
       <button
         type="button"
         onClick={onToggleHistory}
         style={{
-          background: historyOpen ? '#334155' : '#1f2937',
-          color: '#e2e8f0',
-          border: '1px solid #334155',
+          background: historyOpen ? theme.bg.hover : theme.bg.tertiary,
+          color: theme.text.primary,
+          border: `1px solid ${theme.border.subtle}`,
           borderRadius: 6,
           padding: '6px 14px',
           fontSize: 13,
@@ -126,32 +189,13 @@ export function EditorToolbar({
         <span aria-hidden>⟳</span>
         History
       </button>
-      <button
-        type="button"
-        onClick={onCheckPlagiarism}
-        disabled={checkingPlagiarism}
-        style={{
-          background: checkingPlagiarism ? '#1f2937' : '#0891b2',
-          color: 'white',
-          border: 'none',
-          borderRadius: 6,
-          padding: '6px 14px',
-          fontSize: 13,
-          cursor: checkingPlagiarism ? 'wait' : 'pointer',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 6,
-        }}
-      >
-        <span aria-hidden>⧉</span>
-        {checkingPlagiarism ? 'Checking…' : 'Check plagiarism'}
-      </button>
+      {showReview && (
       <button
         type="button"
         onClick={onReview}
         disabled={reviewing}
         style={{
-          background: reviewing ? '#1f2937' : '#7c3aed',
+          background: reviewing ? theme.bg.tertiary : theme.colors.electricBlue,
           color: 'white',
           border: 'none',
           borderRadius: 6,
@@ -166,17 +210,19 @@ export function EditorToolbar({
         <span aria-hidden>✦</span>
         {reviewing ? 'Reviewing…' : 'AI review'}
       </button>
+      )}
       <button
         type="button"
         onClick={onRun}
         disabled={running}
         style={{
-          background: running ? '#1f2937' : '#16a34a',
-          color: 'white',
+          background: running ? theme.bg.tertiary : theme.colors.acidLime,
+          color: theme.bg.header,
           border: 'none',
           borderRadius: 6,
           padding: '6px 14px',
           fontSize: 13,
+          fontWeight: 600,
           cursor: running ? 'wait' : 'pointer',
           display: 'inline-flex',
           alignItems: 'center',

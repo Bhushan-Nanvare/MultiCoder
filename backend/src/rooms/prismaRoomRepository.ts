@@ -1,7 +1,10 @@
 import type { PrismaClient, Room as PrismaRoom, RoomVisibility as PrismaVisibility } from '@prisma/client';
 import {
+  DEFAULT_ROOM_MODE,
   DEFAULT_ROOM_VISIBILITY,
+  ROOM_MODES,
   SUPPORTED_LANGUAGES,
+  type RoomMode,
   type RoomVisibility,
   type SupportedLanguage,
 } from '@/constants/index.js';
@@ -12,6 +15,13 @@ function toLanguage(value: string): SupportedLanguage {
   return (SUPPORTED_LANGUAGES as readonly string[]).includes(value)
     ? (value as SupportedLanguage)
     : 'javascript';
+}
+
+// Mode values are spelled the same in Prisma and the API, unlike visibility.
+function toMode(value: string): RoomMode {
+  return (ROOM_MODES as readonly string[]).includes(value)
+    ? (value as RoomMode)
+    : DEFAULT_ROOM_MODE;
 }
 
 const TO_API: Record<PrismaVisibility, RoomVisibility> = {
@@ -32,7 +42,17 @@ function fromPrisma(row: PrismaRoom): Room {
     name: row.name,
     language: toLanguage(row.language),
     visibility: TO_API[row.visibility] ?? DEFAULT_ROOM_VISIBILITY,
+    mode: toMode(row.mode),
     ownerId: row.ownerId,
+    github:
+      row.githubRepo && row.githubBranch && row.githubHeadSha && row.githubSyncedAt
+        ? {
+            repo: row.githubRepo,
+            branch: row.githubBranch,
+            headSha: row.githubHeadSha,
+            syncedAt: row.githubSyncedAt.toISOString(),
+          }
+        : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -48,6 +68,7 @@ export class PrismaRoomRepository implements RoomRepository {
         name: room.name,
         language: room.language,
         visibility: TO_PRISMA[room.visibility],
+        mode: room.mode,
         ownerId: room.ownerId,
       },
     });
@@ -93,12 +114,29 @@ export class PrismaRoomRepository implements RoomRepository {
     }
   }
 
+  async setGithubLink(
+    id: string,
+    link: { repo: string; branch: string; headSha: string },
+  ): Promise<void> {
+    await this.prisma.room.update({
+      where: { id },
+      data: {
+        githubRepo: link.repo,
+        githubBranch: link.branch,
+        githubHeadSha: link.headSha,
+        githubSyncedAt: new Date(),
+      },
+    });
+  }
+
   async delete(id: string): Promise<boolean> {
     try {
       await this.prisma.room.delete({ where: { id } });
       return true;
-    } catch {
-      return false;
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      if (code === 'P2025') return false;
+      throw err;
     }
   }
 }

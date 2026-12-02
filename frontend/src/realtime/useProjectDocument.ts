@@ -9,6 +9,9 @@ import {
   buildRenameFileOps,
   buildSetEntryPointOps,
   buildSetLastRunOps,
+  buildRenameFolderOps,
+  buildDeleteFolderOps,
+  buildMoveOps,
   type ProjectMutationOp,
 } from '@/realtime/projectOps';
 import { SHAREDB_COLLECTION, getShareDbConnection } from '@/realtime/sharedbConnection';
@@ -187,5 +190,54 @@ export function useProjectDocument(roomId: string) {
     [roomId],
   );
 
-  return { ...state, addFile, renameFile, deleteFile, setEntryPoint, setLastRun };
+  const renameFolder = useCallback(
+    (oldPath: string, newPath: string): Promise<void> => {
+      const connection = getShareDbConnection();
+      const doc = connection.get(SHAREDB_COLLECTION, roomId) as Doc<ProjectDocument>;
+      const normalized = normalizeProjectDocument(doc.data);
+      
+      const ops = buildRenameFolderOps(oldPath, newPath, normalized.files, normalized.entryPoint);
+      
+      return submitProjectOps(roomId, ops);
+    },
+    [roomId],
+  );
+
+  const deleteFolder = useCallback(
+    (path: string): Promise<void> => {
+      const connection = getShareDbConnection();
+      const doc = connection.get(SHAREDB_COLLECTION, roomId) as Doc<ProjectDocument>;
+      const normalized = normalizeProjectDocument(doc.data);
+      
+      const ops = buildDeleteFolderOps(path, normalized.files, normalized.entryPoint);
+      
+      return submitProjectOps(roomId, ops);
+    },
+    [roomId],
+  );
+
+  const moveItem = useCallback(
+    (sourcePath: string, targetFolderPath: string | null): Promise<void> => {
+      const connection = getShareDbConnection();
+      const doc = connection.get(SHAREDB_COLLECTION, roomId) as Doc<ProjectDocument>;
+      const normalized = normalizeProjectDocument(doc.data);
+      
+      const ops = buildMoveOps(sourcePath, targetFolderPath, normalized.files, normalized.entryPoint);
+      
+      return submitProjectOps(roomId, ops);
+    },
+    [roomId],
+  );
+
+  return { 
+    ...state, 
+    addFile, 
+    renameFile, 
+    deleteFile, 
+    setEntryPoint, 
+    setLastRun,
+    renameFolder,
+    deleteFolder,
+    moveItem,
+  };
 }

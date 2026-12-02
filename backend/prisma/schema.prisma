@@ -17,6 +17,11 @@ enum RoomVisibility {
   link_view
 }
 
+enum RoomMode {
+  collaborate
+  assessment
+}
+
 model User {
   id          String   @id @default(cuid())
   githubId    String?  @unique
@@ -26,6 +31,12 @@ model User {
   avatarUrl   String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  /// AES-256-GCM ciphertext of the GitHub OAuth token, set only when the user
+  /// connects a repository. Never read outside GithubService.
+  githubToken       String?
+  githubScope       String?
+  githubConnectedAt DateTime?
 
   rooms           Room[]
   snapshots       Snapshot[]
@@ -40,13 +51,22 @@ model Room {
   name       String
   language   String
   visibility RoomVisibility @default(link_edit)
+  mode       RoomMode       @default(collaborate)
   ownerId    String?
+
+  /// Repository this room was imported from, and the commit it is in sync
+  /// with. A different head upstream means a push would drop someone's work.
+  githubRepo     String?
+  githubBranch   String?
+  githubHeadSha  String?
+  githubSyncedAt DateTime?
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
 
   owner     User?       @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   snapshots Snapshot[]
   members   RoomMember[]
+  snippet   Snippet?
 
   @@index([ownerId])
   @@map("rooms")
@@ -85,12 +105,16 @@ model Snapshot {
 model Snippet {
   id              String   @id @default(cuid())
   ownerId         String?
+  /// Assessment room this submission belongs to. One per room; null for
+  /// snippets stored before rooms had modes, which are never compared.
+  roomId          String?  @unique
   language        String
   code            String
   fingerprintCount Int
   createdAt       DateTime @default(now())
 
   owner        User?         @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  room         Room?         @relation(fields: [roomId], references: [id], onDelete: Cascade)
   fingerprints Fingerprint[]
 
   @@index([ownerId])

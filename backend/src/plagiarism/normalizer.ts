@@ -8,13 +8,29 @@ import type { SupportedLanguage } from '@/constants/index.js';
  * The same input must always produce the same output, otherwise fingerprints
  * computed at submit-time won't match fingerprints computed at check-time.
  */
+const C_STYLE_LANGUAGES = new Set<SupportedLanguage>([
+  'javascript',
+  'typescript',
+  'java',
+  'cpp',
+  'c',
+  'go',
+  'rust',
+  'php',
+  'csharp',
+  'swift',
+  'kotlin',
+]);
+
+const HASH_COMMENT_LANGUAGES = new Set<SupportedLanguage>(['python', 'ruby']);
+
 export function normalizeCode(code: string, language: SupportedLanguage): string {
   let working = code;
 
-  if (language === 'javascript' || language === 'cpp') {
+  if (C_STYLE_LANGUAGES.has(language)) {
     working = stripCBlockComments(working);
     working = stripCLineComments(working);
-  } else if (language === 'python') {
+  } else if (HASH_COMMENT_LANGUAGES.has(language)) {
     working = stripPythonLineComments(working);
   }
 

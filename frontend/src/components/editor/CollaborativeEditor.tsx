@@ -13,12 +13,12 @@ import { bindMonacoToShareDb } from '@/realtime/monacoShareDbBinding';
 import { attachRemoteCursors } from '@/realtime/remoteCursors';
 import type { PresenceCursor, PresenceSelection, RoomPresencePeer } from '@/realtime/presenceTypes';
 import { SHAREDB_COLLECTION, getShareDbConnection } from '@/realtime/sharedbConnection';
-import type { ProjectDocument, SupportedLanguage } from '@/types/room';
+import type { ProjectDocument } from '@/types/room';
+import { detectMonacoLanguage, getLanguageDisplayName } from '@/utils/monacoLanguage';
 
 interface CollaborativeEditorProps {
   roomId: string;
   filePath: string;
-  language: SupportedLanguage;
   /** When false, waits for the parent hook to finish subscribing. */
   docReady: boolean;
   remotePeers?: RoomPresencePeer[];
@@ -36,23 +36,21 @@ export interface CollaborativeEditorHandle {
   setValue(text: string): void;
 }
 
-const monacoLanguageMap: Record<SupportedLanguage, string> = {
-  javascript: 'javascript',
-  python: 'python',
-  cpp: 'cpp',
-};
-
 export const CollaborativeEditor = forwardRef<
   CollaborativeEditorHandle,
   CollaborativeEditorProps
 >(function CollaborativeEditor(
-  { roomId, filePath, language, docReady, remotePeers = [], onLocalCursorChange, readOnly = false },
+  { roomId, filePath, docReady, remotePeers = [], onLocalCursorChange, readOnly = false },
   ref,
 ) {
   const [status, setStatus] = useState<'connecting' | 'ready' | 'error'>('connecting');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const disposerRef = useRef<(() => void) | null>(null);
+
+  // Detect language from file extension
+  const monacoLanguage = detectMonacoLanguage(filePath);
+  const languageDisplayName = getLanguageDisplayName(monacoLanguage);
 
   useImperativeHandle(
     ref,
@@ -161,7 +159,7 @@ export const CollaborativeEditor = forwardRef<
         {status === 'connecting' && <span>Connecting to room…</span>}
         {status === 'ready' && (
           <span>
-            Connected · {filePath} · room {roomId}
+            {languageDisplayName} · {filePath} · room {roomId}
             {readOnly ? ' · view only' : ''}
           </span>
         )}
@@ -171,7 +169,7 @@ export const CollaborativeEditor = forwardRef<
         <Editor
           height="100%"
           theme="vs-dark"
-          language={monacoLanguageMap[language]}
+          language={monacoLanguage}
           defaultValue=""
           options={{
             minimap: { enabled: false },

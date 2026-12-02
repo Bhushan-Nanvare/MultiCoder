@@ -2,6 +2,7 @@ import { nanoid } from 'nanoid';
 import type { UserRepository } from '@/auth/userRepository.js';
 import {
   DEFAULT_ROOM_LANGUAGE,
+  DEFAULT_ROOM_MODE,
   DEFAULT_ROOM_VISIBILITY,
   ROOM_ID_LENGTH,
   type RoomVisibility,
@@ -12,6 +13,8 @@ import {
   assertCanEditRoom,
   canEditRoom,
   canReadRoom,
+  canUseAiReview,
+  canUsePlagiarism,
   isOwner,
   withAccess,
   type RoomAccessView,
@@ -22,6 +25,7 @@ import type { RoomRepository } from '@/rooms/roomRepository.js';
 import type { CreateRoomInput, Room, RoomMemberView } from '@/rooms/types.js';
 import { projectDocumentForNewRoom } from '@/projects/templates/index.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '@/utils/errors.js';
+import { logger } from '@/utils/logger.js';
 
 export type PublicRoom = Room & RoomAccessView;
 
@@ -43,7 +47,9 @@ export class RoomService {
       name: input.name?.trim() || `Untitled room ${id}`,
       language,
       visibility: input.visibility ?? DEFAULT_ROOM_VISIBILITY,
+      mode: input.mode ?? DEFAULT_ROOM_MODE,
       ownerId: input.ownerId ?? null,
+      github: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -111,6 +117,35 @@ export class RoomService {
     }
   }
 
+  async linkGithubRepository(
+    roomId: string,
+    link: { repo: string; branch: string; headSha: string },
+  ): Promise<void> {
+    await this.repository.setGithubLink(roomId, link);
+  }
+
+  /** Throws unless the caller may run AI review on this room; returns the room. */
+  async requireAiReviewAccess(roomId: string, userId: string): Promise<Room> {
+    const room = await this.get(roomId);
+    const actor = await this.actorFor(room, userId);
+    if (!canUseAiReview(room, actor)) {
+      throw new ForbiddenError('AI review in an assessment room is only available to its owner');
+    }
+    return room;
+  }
+
+  /** Throws unless the caller may run the plagiarism check; returns the room. */
+  async requirePlagiarismAccess(roomId: string, userId: string): Promise<Room> {
+    const room = await this.get(roomId);
+    const actor = await this.actorFor(room, userId);
+    if (!canUsePlagiarism(room, actor)) {
+      throw new ForbiddenError(
+        'The plagiarism check is only available to the owner of an assessment room',
+      );
+    }
+    return room;
+  }
+
   async updateVisibility(id: string, userId: string, visibility: RoomVisibility): Promise<Room> {
     const room = await this.get(id);
     if (!isOwner(room, userId)) {
@@ -126,7 +161,14 @@ export class RoomService {
     if (!isOwner(room, userId)) {
       throw new ForbiddenError('Only the room owner can delete this room');
     }
-    await this.documents.destroyDocument(id);
+    // Postgres is the source of truth for the dashboard list. ShareDB cleanup
+    // must not block delete — a missing/in-memory doc is common in local dev.
+    try {
+      await this.documents.destroyDocument(id);
+      await this.documents.destroyChat(id);
+    } catch (err) {
+      logger.warn({ err, roomId: id }, 'ShareDB cleanup failed during room delete');
+    }
     const deleted = await this.repository.delete(id);
     if (!deleted) throw new NotFoundError(`Room ${id} not found`);
   }

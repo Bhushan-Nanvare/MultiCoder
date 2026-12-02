@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
+import { theme } from '@/styles/theme';
 
 export function LoginPage(): JSX.Element {
   const { status, login } = useAuth();
@@ -20,15 +21,15 @@ export function LoginPage(): JSX.Element {
         alignItems: 'center',
         justifyContent: 'center',
         height: '100vh',
-        background: '#020617',
-        color: '#e2e8f0',
+        background: theme.bg.primary,
+        color: theme.text.primary,
         fontFamily: 'system-ui, sans-serif',
       }}
     >
       <section
         style={{
-          background: '#111827',
-          border: '1px solid #1f2937',
+          background: theme.bg.secondary,
+          border: `2px solid ${theme.colors.acidLime}`,
           borderRadius: 10,
           padding: '32px 28px',
           maxWidth: 380,
@@ -36,7 +37,7 @@ export function LoginPage(): JSX.Element {
           textAlign: 'center',
         }}
       >
-        <h1 style={{ marginTop: 0 }}>MultiCoder</h1>
+        <h1 style={{ marginTop: 0, color: theme.colors.acidLime }}>MultiCoder</h1>
         <p style={{ opacity: 0.75, marginBottom: 24 }}>
           Real-time collaborative code editor with AI review.
         </p>
@@ -46,12 +47,13 @@ export function LoginPage(): JSX.Element {
           disabled={status === 'loading'}
           style={{
             width: '100%',
-            background: '#0f172a',
+            background: theme.colors.electricBlue,
             color: 'white',
-            border: '1px solid #334155',
+            border: 'none',
             borderRadius: 8,
             padding: '12px 16px',
             fontSize: 15,
+            fontWeight: 600,
             cursor: status === 'loading' ? 'wait' : 'pointer',
             display: 'inline-flex',
             alignItems: 'center',

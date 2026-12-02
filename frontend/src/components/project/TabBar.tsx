@@ -1,3 +1,5 @@
+import { theme } from '@/styles/theme';
+
 interface TabBarProps {
   openTabs: string[];
   activeFile: string;
@@ -11,9 +13,9 @@ export function TabBar({ openTabs, activeFile, onSelect, onClose }: TabBarProps)
       <div
         style={{
           padding: '8px 12px',
-          background: '#0f172a',
-          borderBottom: '1px solid #1f2937',
-          color: '#64748b',
+          background: theme.bg.primary,
+          borderBottom: `1px solid ${theme.border.default}`,
+          color: theme.text.secondary,
           fontSize: 12,
         }}
       >
@@ -29,8 +31,8 @@ export function TabBar({ openTabs, activeFile, onSelect, onClose }: TabBarProps)
         alignItems: 'stretch',
         gap: 2,
         padding: '0 8px',
-        background: '#0f172a',
-        borderBottom: '1px solid #1f2937',
+        background: theme.bg.primary,
+        borderBottom: `1px solid ${theme.border.default}`,
         overflowX: 'auto',
         minHeight: 36,
       }}
@@ -45,8 +47,8 @@ export function TabBar({ openTabs, activeFile, onSelect, onClose }: TabBarProps)
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              background: isActive ? '#111827' : 'transparent',
-              borderBottom: isActive ? '2px solid #3b82f6' : '2px solid transparent',
+              background: isActive ? theme.bg.secondary : 'transparent',
+              borderLeft: isActive ? `3px solid ${theme.colors.acidLime}` : '3px solid transparent',
               borderTopLeftRadius: 6,
               borderTopRightRadius: 6,
             }}
@@ -57,7 +59,7 @@ export function TabBar({ openTabs, activeFile, onSelect, onClose }: TabBarProps)
               title={path}
               style={{
                 background: 'transparent',
-                color: isActive ? '#f8fafc' : '#94a3b8',
+                color: isActive ? theme.colors.acidLime : theme.text.secondary,
                 border: 'none',
                 padding: '8px 10px',
                 fontSize: 12,
@@ -77,7 +79,7 @@ export function TabBar({ openTabs, activeFile, onSelect, onClose }: TabBarProps)
               title="Close tab"
               style={{
                 background: 'transparent',
-                color: '#64748b',
+                color: theme.text.tertiary,
                 border: 'none',
                 padding: '0 8px 0 0',
                 fontSize: 14,

@@ -2,6 +2,12 @@ import { env } from '@/config/env';
 import { readSseFrames } from '@/api/sseClient';
 import type { AuthUser } from '@/types/auth';
 import type { ExecutionResult, ExecuteProjectRequest } from '@/types/execution';
+import type {
+  GithubConnection,
+  GithubImportResult,
+  GithubPushResult,
+  GithubRepoSummary,
+} from '@/types/github';
 import type { PlagiarismRequest, PlagiarismResult } from '@/types/plagiarism';
 import type {
   ReviewRequest,
@@ -9,7 +15,7 @@ import type {
   ReviewStreamCallbacks,
   ReviewStreamEvent,
 } from '@/types/review';
-import type { ProjectTemplateId, ProjectTemplateSummary, Room, RoomMember, RoomVisibility, SupportedLanguage } from '@/types/room';
+import type { ProjectTemplateId, ProjectTemplateSummary, Room, RoomMember, RoomMode, RoomVisibility, SupportedLanguage } from '@/types/room';
 import type { SnapshotDetail, SnapshotSummary } from '@/types/snapshot';
 
 interface ApiErrorBody {
@@ -32,10 +38,11 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const hasBody = init.body !== undefined && init.body !== null;
   const response = await fetch(`${env.apiUrl}${path}`, {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
+      ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
       ...(init.headers ?? {}),
     },
     credentials: 'include',
@@ -59,7 +66,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     );
   }
 
-  return (await response.json()) as T;
+  const raw = await response.text();
+  if (!raw) {
+    return undefined as T;
+  }
+  return JSON.parse(raw) as T;
 }
 
 export const api = {
@@ -69,6 +80,7 @@ export const api = {
       language?: SupportedLanguage;
       templateId?: ProjectTemplateId;
       visibility?: RoomVisibility;
+      mode?: RoomMode;
     } = {},
   ): Promise<Room> {
     const json = await request<{ data: Room }>('/api/rooms', {
@@ -127,6 +139,45 @@ export const api = {
     );
   },
 
+  // A full-page redirect, because the consent round trip has to set cookies.
+  githubConnectUrl(returnTo: string): string {
+    return `${env.apiUrl}/api/github/connect?returnTo=${encodeURIComponent(returnTo)}`;
+  },
+
+  async githubStatus(): Promise<GithubConnection> {
+    const json = await request<{ data: GithubConnection }>('/api/github/status');
+    return json.data;
+  },
+
+  async listGithubRepos(): Promise<GithubRepoSummary[]> {
+    const json = await request<{ data: GithubRepoSummary[] }>('/api/github/repos');
+    return json.data;
+  },
+
+  async importGithubRepo(input: {
+    roomId: string;
+    fullName: string;
+    branch?: string;
+  }): Promise<GithubImportResult> {
+    const json = await request<{ data: GithubImportResult }>('/api/github/import', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    return json.data;
+  },
+
+  async pushGithubRepo(input: { roomId: string; message: string }): Promise<GithubPushResult> {
+    const json = await request<{ data: GithubPushResult }>('/api/github/push', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    return json.data;
+  },
+
+  async disconnectGithub(): Promise<void> {
+    await request<void>('/api/github/connection', { method: 'DELETE' });
+  },
+
   async me(): Promise<AuthUser> {
     const json = await request<{ data: AuthUser }>('/api/user/me');
     return json.data;
@@ -134,18 +185,6 @@ export const api = {
 
   async logout(): Promise<void> {
     await request<void>('/auth/logout', { method: 'POST' });
-  },
-
-  async executeCode(input: {
-    language: SupportedLanguage;
-    code: string;
-    stdin?: string;
-  }): Promise<ExecutionResult> {
-    const json = await request<{ data: ExecutionResult }>('/api/execute', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
-    return json.data;
   },
 
   async executeProject(input: ExecuteProjectRequest): Promise<ExecutionResult> {
@@ -175,13 +214,6 @@ export const api = {
   async listSnapshots(roomId: string): Promise<SnapshotSummary[]> {
     const json = await request<{ data: SnapshotSummary[] }>(
       `/api/rooms/${encodeURIComponent(roomId)}/snapshots`,
-    );
-    return json.data;
-  },
-
-  async getSnapshot(roomId: string, snapshotId: string): Promise<SnapshotDetail> {
-    const json = await request<{ data: SnapshotDetail }>(
-      `/api/rooms/${encodeURIComponent(roomId)}/snapshots/${encodeURIComponent(snapshotId)}`,
     );
     return json.data;
   },

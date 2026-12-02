@@ -7,8 +7,11 @@ services:
       POSTGRES_USER: multicoder
       POSTGRES_PASSWORD: multicoder
       POSTGRES_DB: multicoder
+    # Containers reach this as `postgres:5432`; the host mapping is only for
+    # tools like psql or Prisma Studio. 5432-5434 are commonly taken by a local
+    # PostgreSQL install or another stack, so publish somewhere quieter.
     ports:
-      - "5432:5432"
+      - "5435:5432"
     volumes:
       - multicoder_pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -17,19 +20,55 @@ services:
       timeout: 3s
       retries: 10
 
-  redis:
-    image: redis:7-alpine
-    container_name: multicoder-redis
+  backend:
+    build:
+      context: ./backend
+      target: dev
+    container_name: multicoder-backend
     restart: unless-stopped
+    # Secrets (JWT_SECRET, GITHUB_*, GEMINI_API_KEY, TOKEN_ENCRYPTION_KEY) come
+    # from your .env; everything below overrides it for container networking.
+    env_file: ./backend/.env
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 8080
+      # `postgres` is the service name on the compose network, and it speaks
+      # plain TCP — sslmode=disable stops the ShareDB adapter forcing TLS.
+      DATABASE_URL: postgresql://multicoder:multicoder@postgres:5432/multicoder?schema=public&sslmode=disable
+      SHAREDB_STORAGE: postgres
+      PISTON_BASE_URL: http://piston:2000/api/v2
+      # These stay localhost: the browser resolves them, not the container.
+      FRONTEND_URL: http://localhost:5173
+      CORS_ORIGINS: http://localhost:5173
+      OAUTH_CALLBACK_URL: http://localhost:8080/auth/github/callback
+      CHOKIDAR_USEPOLLING: "true"
     ports:
-      - "6379:6379"
+      - "8080:8080"
     volumes:
-      - multicoder_redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
+      - ./backend:/app
+      - backend_node_modules:/app/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      target: dev
+    container_name: multicoder-frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:8080
+      VITE_WS_URL: ws://localhost:8080/sharedb
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    depends_on:
+      - backend
 
   piston:
     image: ghcr.io/engineer-man/piston
@@ -46,6 +85,24 @@ services:
       retries: 20
       start_period: 60s
 
+  # Nothing in the app uses Redis yet; start it with `--profile optional`.
+  redis:
+    image: redis:7-alpine
+    container_name: multicoder-redis
+    restart: unless-stopped
+    profiles: ["optional"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - multicoder_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   multicoder_pg_data:
   multicoder_redis_data:
+  backend_node_modules:
+  frontend_node_modules:

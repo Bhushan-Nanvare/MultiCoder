@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { SnapshotSummary } from '@/types/snapshot';
+import { theme } from '@/styles/theme';
 
 interface HistoryPanelProps {
   open: boolean;
@@ -44,15 +45,15 @@ export function HistoryPanel({
         right: 0,
         height: '100vh',
         width: 420,
-        background: '#0b1220',
-        borderLeft: '1px solid #1f2937',
-        color: '#e2e8f0',
+        background: theme.bg.secondary,
+        borderLeft: `2px solid ${theme.colors.acidLime}`,
+        color: theme.text.primary,
         fontFamily: 'system-ui, sans-serif',
         fontSize: 13,
         display: 'flex',
         flexDirection: 'column',
         zIndex: 20,
-        boxShadow: '-12px 0 24px rgba(0,0,0,0.4)',
+        boxShadow: `-12px 0 24px ${theme.bg.header}`,
       }}
     >
       <header
@@ -61,7 +62,8 @@ export function HistoryPanel({
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '14px 18px',
-          borderBottom: '1px solid #1f2937',
+          borderBottom: `1px solid ${theme.border.default}`,
+          background: theme.bg.header,
         }}
       >
         <strong>History</strong>
@@ -80,7 +82,7 @@ export function HistoryPanel({
           display: 'flex',
           gap: 8,
           padding: '10px 18px',
-          borderBottom: '1px solid #1f2937',
+          borderBottom: `1px solid ${theme.border.default}`,
         }}
       >
         <button
@@ -89,7 +91,7 @@ export function HistoryPanel({
           disabled={savingNow || readOnly}
           style={{
             ...actionButtonStyle,
-            background: savingNow ? '#1f2937' : '#2563eb',
+            background: savingNow ? theme.bg.tertiary : theme.colors.electricBlue,
           }}
         >
           {savingNow ? 'Saving…' : 'Save snapshot now'}
@@ -103,7 +105,7 @@ export function HistoryPanel({
         {loading && <p style={{ opacity: 0.7 }}>Loading snapshots…</p>}
 
         {errorMessage && (
-          <pre style={{ color: '#f87171', whiteSpace: 'pre-wrap' }}>{errorMessage}</pre>
+          <pre style={{ color: theme.error, whiteSpace: 'pre-wrap' }}>{errorMessage}</pre>
         )}
 
         {!loading && snapshots.length === 0 && (
@@ -132,7 +134,7 @@ export function HistoryPanel({
                     </div>
                     <div style={{ fontSize: 11, opacity: 0.65, marginTop: 2 }}>
                       {snap.fileCount} {snap.fileCount === 1 ? 'file' : 'files'} · entry{' '}
-                      <code style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11 }}>
+                      <code style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11, color: theme.colors.acidLime }}>
                         {snap.entryPoint}
                       </code>
                       {snap.snapshotVersion === 1 ? ' · legacy' : ''}
@@ -155,7 +157,7 @@ export function HistoryPanel({
                     style={{
                       ...secondaryButtonStyle,
                       whiteSpace: 'nowrap',
-                      background: restoring ? '#1f2937' : '#0b1220',
+                      background: restoring ? theme.bg.tertiary : theme.bg.primary,
                     }}
                   >
                     {restoring ? 'Restoring…' : 'Restore'}
@@ -168,9 +170,9 @@ export function HistoryPanel({
                       style={{
                         ...secondaryButtonStyle,
                         whiteSpace: 'nowrap',
-                        color: '#f87171',
-                        borderColor: '#7f1d1d',
-                        background: deletingId === snap.id ? '#1f2937' : '#0b1220',
+                        color: theme.error,
+                        borderColor: theme.error,
+                        background: deletingId === snap.id ? theme.bg.tertiary : theme.bg.primary,
                       }}
                     >
                       {deletingId === snap.id ? 'Deleting…' : 'Delete'}
@@ -187,7 +189,7 @@ export function HistoryPanel({
       <footer
         style={{
           padding: '10px 18px',
-          borderTop: '1px solid #1f2937',
+          borderTop: `1px solid ${theme.border.default}`,
           fontSize: 11,
           opacity: 0.55,
           lineHeight: 1.5,
@@ -225,9 +227,9 @@ const actionButtonStyle: CSSProperties = {
 };
 
 const secondaryButtonStyle: CSSProperties = {
-  background: '#0b1220',
-  color: '#e2e8f0',
-  border: '1px solid #334155',
+  background: theme.bg.primary,
+  color: theme.text.primary,
+  border: `1px solid ${theme.border.subtle}`,
   borderRadius: 6,
   padding: '6px 12px',
   fontSize: 12,
@@ -243,8 +245,8 @@ const listStyle: CSSProperties = {
 };
 
 const liStyle: CSSProperties = {
-  background: '#0f172a',
-  border: '1px solid #1e293b',
+  background: theme.bg.primary,
+  border: `1px solid ${theme.border.default}`,
   borderRadius: 6,
   padding: '10px 12px',
 };

@@ -99,36 +99,6 @@ export function assertCanDeleteFile(fileCount: number): void {
   }
 }
 
-const SECONDARY_FILE_BY_LANGUAGE: Record<SupportedLanguage, string> = {
-  javascript: 'utils.js',
-  python: 'utils.py',
-  cpp: 'utils.cpp',
-};
-
-const FALLBACK_SECONDARY = ['helper.js', 'helper.py', 'helper.cpp', 'lib.js', 'lib.py', 'lib.cpp'];
-
-/** Picks a secondary file name that does not collide with existing paths. */
-export function suggestSecondaryFilePath(
-  language: SupportedLanguage,
-  existingPaths: string[],
-): string | null {
-  const existing = new Set(existingPaths);
-  const preferred = SECONDARY_FILE_BY_LANGUAGE[language];
-  if (!existing.has(preferred)) return preferred;
-
-  for (const candidate of FALLBACK_SECONDARY) {
-    if (!existing.has(candidate)) return candidate;
-  }
-
-  for (let index = 1; index <= 99; index += 1) {
-    const ext = language === 'python' ? 'py' : language === 'cpp' ? 'cpp' : 'js';
-    const candidate = `file${index}.${ext}`;
-    if (!existing.has(candidate)) return candidate;
-  }
-
-  return null;
-}
-
 /** Depth-first friendly sort so `src/a.js` groups under `src`. */
 export function sortProjectPaths(paths: string[]): string[] {
   return [...paths].sort((a, b) => a.localeCompare(b));
@@ -136,6 +106,133 @@ export function sortProjectPaths(paths: string[]): string[] {
 
 export function pathDepth(path: string): number {
   return path.split('/').length - 1;
+}
+
+/**
+ * Builds ops to rename a folder (all files within it).
+ * Returns a batch of operations that must be submitted atomically.
+ */
+export function buildRenameFolderOps(
+  oldFolderPath: string,
+  newFolderPath: string,
+  filesMap: Record<string, ProjectFile>,
+  entryPoint: string,
+): ProjectMutationOp[] {
+  if (!isValidProjectPath(oldFolderPath) || !isValidProjectPath(newFolderPath)) {
+    throw new Error('Invalid folder path');
+  }
+  if (oldFolderPath === newFolderPath) {
+    throw new Error('New folder path must differ from the current path');
+  }
+
+  const prefix = oldFolderPath + '/';
+  const filesToRename = Object.entries(filesMap).filter(([path]) => path.startsWith(prefix));
+
+  if (filesToRename.length === 0) {
+    throw new Error('Folder is empty or does not exist');
+  }
+
+  const ops: ProjectMutationOp[] = [];
+  let newEntryPoint: string | null = null;
+
+  // Rename all files in the folder
+  for (const [oldPath, file] of filesToRename) {
+    const relativePath = oldPath.slice(prefix.length);
+    const newPath = `${newFolderPath}/${relativePath}`;
+
+    // Check if new path would conflict
+    if (filesMap[newPath] && !oldPath.startsWith(prefix)) {
+      throw new Error(`Cannot rename: ${newPath} already exists`);
+    }
+
+    ops.push({ p: ['files', newPath], oi: file });
+    ops.push({ p: ['files', oldPath], od: file });
+
+    if (entryPoint === oldPath) {
+      newEntryPoint = newPath;
+    }
+  }
+
+  // Update entry point if it was inside the renamed folder
+  if (newEntryPoint) {
+    ops.push({ p: ['entryPoint'], od: entryPoint }, { p: ['entryPoint'], oi: newEntryPoint });
+  }
+
+  return ops;
+}
+
+/**
+ * Builds ops to delete a folder (all files within it).
+ * Returns a batch of operations that must be submitted atomically.
+ */
+export function buildDeleteFolderOps(
+  folderPath: string,
+  filesMap: Record<string, ProjectFile>,
+  entryPoint: string,
+): ProjectMutationOp[] {
+  if (!isValidProjectPath(folderPath)) {
+    throw new Error('Invalid folder path');
+  }
+
+  const prefix = folderPath + '/';
+  const filesToDelete = Object.entries(filesMap).filter(([path]) => path.startsWith(prefix));
+
+  if (filesToDelete.length === 0) {
+    throw new Error('Folder is empty or does not exist');
+  }
+
+  const remainingFiles = Object.keys(filesMap).filter((path) => !path.startsWith(prefix));
+  if (remainingFiles.length === 0) {
+    throw new Error('Cannot delete all files in the project');
+  }
+
+  const ops: ProjectMutationOp[] = [];
+  let entryDeleted = false;
+
+  // Delete all files in the folder
+  for (const [path, file] of filesToDelete) {
+    ops.push({ p: ['files', path], od: file });
+    if (entryPoint === path) {
+      entryDeleted = true;
+    }
+  }
+
+  // Update entry point if it was inside the deleted folder
+  if (entryDeleted) {
+    const newEntry = remainingFiles[0];
+    if (!newEntry) {
+      throw new Error('Cannot delete the last file in a project');
+    }
+    ops.push({ p: ['entryPoint'], od: entryPoint }, { p: ['entryPoint'], oi: newEntry });
+  }
+
+  return ops;
+}
+
+/**
+ * Builds ops to move a file or folder to a new location.
+ */
+export function buildMoveOps(
+  sourcePath: string,
+  targetFolderPath: string | null,
+  filesMap: Record<string, ProjectFile>,
+  entryPoint: string,
+): ProjectMutationOp[] {
+  const fileName = sourcePath.includes('/') 
+    ? sourcePath.slice(sourcePath.lastIndexOf('/') + 1) 
+    : sourcePath;
+  const newPath = targetFolderPath ? `${targetFolderPath}/${fileName}` : fileName;
+
+  // Check if it's a file or folder
+  const file = filesMap[sourcePath];
+  const isFile = file !== undefined;
+
+  if (isFile) {
+    return buildRenameFileOps(sourcePath, newPath, file, entryPoint);
+  } else {
+    // Moving a folder
+    return buildRenameFolderOps(sourcePath, newPath, filesMap, entryPoint);
+  }
 }
 
 /**

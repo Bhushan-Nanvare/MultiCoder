@@ -1,5 +1,15 @@
 # syntax=docker/dockerfile:1.6
 
+# --- Dev (docker compose; src/ and prisma/ are bind-mounted over /app) ---
+FROM node:20-alpine AS dev
+WORKDIR /app
+RUN apk add --no-cache openssl
+COPY package.json package-lock.json ./
+COPY prisma ./prisma
+RUN npm ci --no-audit --no-fund
+EXPOSE 8080
+CMD ["sh", "-c", "npx prisma generate && npx prisma migrate deploy && npm run dev"]
+
 # --- Builder ---
 FROM node:20-alpine AS builder
 WORKDIR /app
