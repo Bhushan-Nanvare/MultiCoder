@@ -10,6 +10,8 @@ export const CHAT_MAX_MESSAGES = 200;
 
 export const SHAREDB_WS_PATH = '/sharedb';
 
+export const TERMINAL_WS_PATH = '/terminal';
+
 export const DEFAULT_ROOM_LANGUAGE = 'javascript';
 
 export const SUPPORTED_LANGUAGES = [

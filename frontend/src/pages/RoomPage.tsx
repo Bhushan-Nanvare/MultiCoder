@@ -16,6 +16,7 @@ import { EditorsPanel } from '@/components/project/EditorsPanel';
 import { PresenceBar } from '@/components/project/PresenceBar';
 import { TabBar } from '@/components/project/TabBar';
 import { ReviewPanel } from '@/components/review/ReviewPanel';
+import { Terminal } from '@/components/terminal/Terminal';
 import { useAuth } from '@/auth/AuthContext';
 import { buildProjectArchive, downloadArchive, projectZipFilename } from '@/project/exportZip';
 import type { ExecutionResult, RunScope } from '@/types/execution';
@@ -74,6 +75,7 @@ export function RoomPage(): JSX.Element {
   const [membersError, setMembersError] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [deletingSnapshotId, setDeletingSnapshotId] = useState<string | null>(null);
+  const [terminalOpen, setTerminalOpen] = useState(false);
 
   const canEdit = Boolean(room?.canEdit);
   const project = useProjectDocument(room?.id ?? '');
@@ -510,6 +512,14 @@ export function RoomPage(): JSX.Element {
     setEditorsOpen(false);
   }, []);
 
+  const handleToggleTerminal = useCallback(() => {
+    setTerminalOpen((prev) => !prev);
+    setChatOpen(false);
+    setHistoryOpen(false);
+    setEditorsOpen(false);
+    setGithubOpen(false);
+  }, []);
+
   const handleSaveSnapshot = useCallback(async (): Promise<void> => {
     if (!room) return;
     setSavingSnapshot(true);
@@ -794,6 +804,8 @@ export function RoomPage(): JSX.Element {
         onExport={handleExportZip}
         exporting={exporting}
         showReview={true}
+        onToggleTerminal={handleToggleTerminal}
+        terminalOpen={terminalOpen}
       />
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         <FileTree
@@ -970,6 +982,21 @@ export function RoomPage(): JSX.Element {
         onSend={chat.send}
         onDismiss={() => setChatOpen(false)}
       />
+      {terminalOpen && user && room && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: '40vh',
+            zIndex: 100,
+            borderTop: `2px solid ${theme.colors.acidLime}`,
+          }}
+        >
+          <Terminal roomId={room.id} userId={user.id} />
+        </div>
+      )}
       <EditorsPanel
         open={editorsOpen}
         members={members}

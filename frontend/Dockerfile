@@ -1,10 +1,38 @@
-# syntax=docker/dockerfile:1.6
+# MultiCoder Frontend - Production Dockerfile
+FROM node:20-alpine AS builder
 
-# --- Dev (docker compose; src/ is bind-mounted over /app) ---
-FROM node:20-alpine AS dev
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
-EXPOSE 5173
-# --host binds outside the container; without it Vite only listens on loopback.
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+
+# Copy package files
+COPY package*.json ./
+COPY tsconfig.json ./
+COPY vite.config.ts ./
+COPY index.html ./
+
+# Install dependencies
+RUN npm ci && npm cache clean --force
+
+# Copy source code
+COPY src ./src
+COPY public ./public
+
+# Build for production
+RUN npm run build
+
+# Production stage - use nginx
+FROM nginx:alpine
+
+# Copy nginx configuration
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+# Copy built files
+COPY --from=builder /app/dist /usr/share/nginx/html
+
+# Expose port
+EXPOSE 80
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD wget --quiet --tries=1 --spider http://localhost/health || exit 1
+
+CMD ["nginx", "-g", "daemon off;"]

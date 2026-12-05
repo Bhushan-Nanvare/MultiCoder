@@ -27,6 +27,8 @@ interface EditorToolbarProps {
   exporting: boolean;
   readOnly?: boolean;
   showReview?: boolean;
+  onToggleTerminal?: () => void;
+  terminalOpen?: boolean;
 }
 
 export function EditorToolbar({
@@ -52,6 +54,8 @@ export function EditorToolbar({
   exporting,
   readOnly = false,
   showReview = true,
+  onToggleTerminal,
+  terminalOpen = false,
 }: EditorToolbarProps): JSX.Element {
   return (
     <div
@@ -170,6 +174,27 @@ export function EditorToolbar({
       >
         {exporting ? 'Preparing…' : 'Download ZIP'}
       </button>
+      {onToggleTerminal && (
+        <button
+          type="button"
+          onClick={onToggleTerminal}
+          style={{
+            background: terminalOpen ? theme.bg.hover : theme.bg.tertiary,
+            color: theme.text.primary,
+            border: `1px solid ${theme.border.subtle}`,
+            borderRadius: 6,
+            padding: '6px 14px',
+            fontSize: 13,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+          }}
+        >
+          <span aria-hidden>$</span>
+          Terminal
+        </button>
+      )}
       <button
         type="button"
         onClick={onToggleHistory}

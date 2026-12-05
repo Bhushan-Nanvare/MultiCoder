@@ -16,6 +16,10 @@ import { RealtimeDocumentService } from '@/realtime/documentService.js';
 import { installRoomAccessMiddleware } from '@/realtime/shareDbAccess.js';
 import { createShareDbBackend } from '@/realtime/shareDbBackend.js';
 import { attachShareDbWebSocket } from '@/realtime/wsServer.js';
+import { attachTerminalWebSocket } from '@/websocket/terminalWsServer.js';
+import { TerminalService } from '@/services/terminalService.js';
+import { TerminalFileSyncService } from '@/services/terminalFileSync.js';
+// import { dockerTerminalService } from '@/services/dockerTerminalService.js';
 import { PrismaRoomMemberRepository } from '@/rooms/roomMemberRepository.js';
 import { PrismaRoomRepository } from '@/rooms/prismaRoomRepository.js';
 import { RoomService } from '@/rooms/roomService.js';
@@ -56,6 +60,11 @@ async function main(): Promise<void> {
   const snapshotRepository = new PrismaSnapshotRepository(prisma);
   const snapshotService = new SnapshotService(snapshotRepository, roomService, documentService);
 
+  // Terminal services
+  const terminalFileSyncService = new TerminalFileSyncService(documentService);
+  const terminalService = new TerminalService();
+  terminalService.setFileSyncService(terminalFileSyncService);
+
   const app = buildApp({
     roomService,
     documentService,
@@ -71,7 +80,8 @@ async function main(): Promise<void> {
   const server = createServer(app);
 
   installRoomAccessMiddleware(backend, roomService);
-  attachShareDbWebSocket({ server, backend });
+  attachTerminalWebSocket({ server, terminalService }); // Terminal first
+  attachShareDbWebSocket({ server, backend }); // ShareDB second
 
   server.listen(config.port, config.host, () => {
     logger.info(
@@ -82,6 +92,12 @@ async function main(): Promise<void> {
 
   const shutdown = (signal: NodeJS.Signals): void => {
     logger.info({ signal }, 'Shutting down');
+    terminalService.cleanup().catch((err: Error) => {
+      logger.error({ err }, 'Error cleaning up terminal sessions');
+    });
+    terminalFileSyncService.cleanup().catch((err: Error) => {
+      logger.error({ err }, 'Error cleaning up terminal workspaces');
+    });
     server.close((err) => {
       if (err) {
         logger.error({ err }, 'Error during server close');
