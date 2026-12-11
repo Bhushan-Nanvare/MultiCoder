@@ -44,6 +44,9 @@ services:
       # turn the repository import off.
       - key: TOKEN_ENCRYPTION_KEY
         sync: false
+      # The terminal runs an unsandboxed shell in this container; keep it off.
+      - key: TERMINAL_ENABLED
+        value: "false"
       # Render can't run Piston (it needs a privileged container). Point this at
       # a Piston instance you host elsewhere, or the Run button won't work.
       - key: PISTON_BASE_URL

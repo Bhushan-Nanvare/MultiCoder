@@ -69,6 +69,7 @@ export function RoomPage(): JSX.Element {
   const [inviting, setInviting] = useState(false);
   const [deletingSnapshotId, setDeletingSnapshotId] = useState<string | null>(null);
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const [terminalEnabled, setTerminalEnabled] = useState(false);
 
   const canEdit = Boolean(room?.canEdit);
   const project = useProjectDocument(room?.id ?? '');
@@ -453,6 +454,13 @@ export function RoomPage(): JSX.Element {
     setEditorsOpen(false);
   }, []);
 
+  useEffect(() => {
+    api
+      .serverConfig()
+      .then((serverConfig) => setTerminalEnabled(serverConfig.terminalEnabled))
+      .catch(() => setTerminalEnabled(false));
+  }, []);
+
   const handleToggleTerminal = useCallback(() => {
     setTerminalOpen((prev) => !prev);
     setChatOpen(false);
@@ -740,7 +748,7 @@ export function RoomPage(): JSX.Element {
         showGithub={Boolean(room.isOwner)}
         onExport={handleExportZip}
         exporting={exporting}
-        onToggleTerminal={handleToggleTerminal}
+        onToggleTerminal={terminalEnabled ? handleToggleTerminal : undefined}
         terminalOpen={terminalOpen}
       />
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
@@ -911,7 +919,7 @@ export function RoomPage(): JSX.Element {
         onSend={chat.send}
         onDismiss={() => setChatOpen(false)}
       />
-      {terminalOpen && user && room && (
+      {terminalOpen && terminalEnabled && user && room && (
         <div
           style={{
             position: 'fixed',

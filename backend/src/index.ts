@@ -67,7 +67,11 @@ async function main(): Promise<void> {
   const server = createServer(app);
 
   installRoomAccessMiddleware(backend, roomService);
-  attachTerminalWebSocket({ server, terminalService }); // Terminal first
+  if (config.terminalEnabled) {
+    attachTerminalWebSocket({ server, terminalService, roomService });
+  } else {
+    logger.info('Terminal disabled (TERMINAL_ENABLED)');
+  }
   attachShareDbWebSocket({ server, backend }); // ShareDB second
 
   server.listen(config.port, config.host, () => {

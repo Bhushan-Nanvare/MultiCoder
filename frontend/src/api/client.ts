@@ -169,6 +169,11 @@ export const api = {
     await request<void>('/api/github/connection', { method: 'DELETE' });
   },
 
+  async serverConfig(): Promise<{ terminalEnabled: boolean }> {
+    const json = await request<{ data: { terminalEnabled: boolean } }>('/api/config');
+    return json.data;
+  },
+
   async me(): Promise<AuthUser> {
     const json = await request<{ data: AuthUser }>('/api/user/me');
     return json.data;

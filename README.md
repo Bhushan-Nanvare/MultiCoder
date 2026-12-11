@@ -27,7 +27,7 @@ Roughly **12,500 lines of strict TypeScript**, no scaffolding template, built as
 | --- | --- |
 | **Live multi-file editing** | Each room is a real project — hierarchical file tree, tabs, entry-point selector, add/rename/delete — synced as a single ShareDB JSON0 document, so structural changes compose cleanly with concurrent text edits |
 | **Multi-cursor presence** | Remote carets and selections, with the room's participants shown in a presence bar |
-| **Integrated terminal** | A real PTY per user per room, streamed to [xterm.js](https://xtermjs.org) over its own authenticated WebSocket; the room's files are materialised into a workspace directory first, so `ls`, `git`, `python main.py` all behave |
+| **Integrated terminal** | A real PTY per user per room, streamed to [xterm.js](https://xtermjs.org) over its own authenticated WebSocket; the room's files are materialised into a workspace directory first, so `ls`, `git`, `python main.py` all behave. Local development only — see [limitations](#known-limitations) |
 | **Sandboxed execution, 13 runtimes** | Node, Python, TypeScript, Java, C, C++, Go, Rust, PHP, Ruby, C#, Swift, Kotlin via self-hosted [Piston](https://github.com/engineer-man/piston). Run the whole project or just the open file; output is broadcast to every peer with a "Run by @user" attribution |
 | **GitHub import** | Connect your account (separate `public_repo` consent, not bundled into sign-in), pick a repo, and its files replace the room's project live in every open window |
 | **GitHub push** | Commits the room back to its linked branch through the Git Data API. Fast-forward only: if the branch moved, the push is refused instead of clobbering someone's work |
@@ -215,7 +215,8 @@ MultiCoder/
 | `POST` | `/api/github/import` | ✅ 20/min | Replace a room's project from a repo (owner only) |
 | `POST` | `/api/github/push` | ✅ 20/min | Commit the room to its branch (owner only, `409` if the branch moved) |
 | WS | `/sharedb` | optional | Anonymous reads for `link-view`; invalid JWT still `401`; `Origin` must be allowlisted |
-| WS | `/terminal?roomId=` | ✅ | One PTY session per user per room |
+| `GET` | `/api/config` | — | Which optional features this server has on |
+| WS | `/terminal?roomId=` | ✅ edit | One PTY per user per room; `403` without edit access or when the terminal is off |
 
 Every error response is `{ error: { code, message, details? } }`.
 
@@ -241,6 +242,7 @@ Every error response is `{ error: { code, message, details? } }`.
 | `PISTON_BASE_URL` | no | `http://localhost:2000/api/v2` | Piston v2 API base |
 | `TOKEN_ENCRYPTION_KEY` | no | — | 32 random bytes, base64. Unset disables GitHub import/push |
 | `SHAREDB_STORAGE` | no | `postgres` | `memory` is a throwaway store wiped on restart |
+| `TERMINAL_ENABLED` | no | on in dev, **off** in production | The terminal is an unsandboxed shell on the API host |
 
 ### `frontend/.env`
 
@@ -254,7 +256,7 @@ Every error response is `{ error: { code, message, details? } }`.
 <details>
 <summary><b>Deploying</b></summary>
 
-**Managed (free tiers):** backend on Render via [`render.yaml`](render.yaml) (**New → Blueprint**), frontend on Vercel with **Root Directory = `frontend`**, Postgres on Neon. Set `VITE_API_URL` and `VITE_WS_URL` (`wss://`, no trailing slash) on Vercel, and the `sync: false` secrets on Render — including a second GitHub OAuth app whose callback points at the Render URL.
+**Managed (free tiers):** the terminal and the Run button are both off here — Render can't host Piston or a sandboxed shell. Backend on Render via [`render.yaml`](render.yaml) (**New → Blueprint**), frontend on Vercel with **Root Directory = `frontend`**, Postgres on Neon. Set `VITE_API_URL` and `VITE_WS_URL` (`wss://`, no trailing slash) on Vercel, and the `sync: false` secrets on Render — including a second GitHub OAuth app whose callback points at the Render URL.
 
 Cookies are `sameSite: 'none'; secure: true` automatically when `NODE_ENV=production`, which is required because the frontend and API are on different origins.
 
@@ -266,7 +268,7 @@ Cookies are `sameSite: 'none'; secure: true` automatically when `NODE_ENV=produc
 
 Written down so they aren't a surprise in a code review:
 
-- **The terminal is not sandboxed in the default wiring.** Sessions are spawned with `node-pty` on the backend host and the room's files are copied in one-way. A container-per-session manager with memory/CPU caps and `NetworkMode: none` exists in [`dockerTerminalService.ts`](backend/src/services/dockerTerminalService.ts) and the production compose file, but the composition root still uses the plain PTY service — run the untrusted-input version only via the Docker path.
+- **The terminal is off in production, deliberately.** Sessions are plain `node-pty` shells on the API host, which inherit the server's environment — fine on your own machine, a full compromise on a public URL. So `TERMINAL_ENABLED` defaults to off whenever `NODE_ENV=production`, and the WebSocket upgrade additionally requires edit access to the room. A container-per-session manager with memory/CPU caps and `NetworkMode: none` is written ([`dockerTerminalService.ts`](backend/src/services/dockerTerminalService.ts)) but not wired up; finishing it is what the hosted terminal is waiting on, and it needs a host that gives the API a Docker socket, which Render does not.
 - **Terminal edits don't flow back into the document.** Files are synced room → workspace at session start; the reverse watcher is written but disabled, so a file you create in the shell won't appear in the editor.
 - **Pushing never deletes.** Commits are built on the repository's existing tree, so files deleted in a room stay in the repo and a rename leaves both copies. Deliberate — it keeps binaries and never-imported files safe — but a room is not a mirror of its branch.
 - **A moved branch means re-importing.** There is no merge; if someone pushes first, the room's push is refused.

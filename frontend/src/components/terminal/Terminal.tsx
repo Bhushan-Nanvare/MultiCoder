@@ -4,6 +4,7 @@ import { FitAddon } from 'xterm-addon-fit';
 import { WebLinksAddon } from 'xterm-addon-web-links';
 import 'xterm/css/xterm.css';
 import { theme } from '../../styles/theme';
+import { env } from '@/config/env';
 
 interface TerminalProps {
   roomId: string;
@@ -69,8 +70,7 @@ export const Terminal: React.FC<TerminalProps> = ({ roomId, userId }) => {
     xterm.writeln('');
 
     // Connect to WebSocket
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.hostname}:8080/terminal?roomId=${roomId}`;
+    const wsUrl = `${env.apiUrl.replace(/^http/, 'ws')}/terminal?roomId=${encodeURIComponent(roomId)}`;
     
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;

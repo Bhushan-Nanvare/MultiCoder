@@ -6,11 +6,18 @@ import { config } from '@/config/index.js';
 import { SESSION_COOKIE_NAME, TERMINAL_WS_PATH, WS_MAX_PAYLOAD_BYTES } from '@/constants/index.js';
 import { logger } from '@/utils/logger.js';
 import { handleTerminalConnection } from './terminalHandler.js';
+import type { RoomService } from '@/rooms/roomService.js';
 import type { TerminalService } from '@/services/terminalService.js';
 
 interface AttachOptions {
   server: HttpServer;
   terminalService: TerminalService;
+  roomService: RoomService;
+}
+
+function refuse(socket: { write: (chunk: string) => void; destroy: () => void }, status: string): void {
+  socket.write(`HTTP/1.1 ${status}\r\n\r\n`);
+  socket.destroy();
 }
 
 function extractSessionToken(request: IncomingMessage): string | null {
@@ -42,7 +49,11 @@ function extractRoomIdFromUrl(url: string): string | null {
  * URL: /terminal?roomId=<roomId>
  * Requires authentication
  */
-export function attachTerminalWebSocket({ server, terminalService }: AttachOptions): WebSocketServer {
+export function attachTerminalWebSocket({
+  server,
+  terminalService,
+  roomService,
+}: AttachOptions): WebSocketServer {
   const wss = new WebSocketServer({ noServer: true, maxPayload: WS_MAX_PAYLOAD_BYTES });
 
   server.on('upgrade', (request: IncomingMessage, socket, head) => {
@@ -86,12 +97,25 @@ export function attachTerminalWebSocket({ server, terminalService }: AttachOptio
       return;
     }
 
-    // Upgrade connection
-    wss.handleUpgrade(request, socket, head, (ws) => {
-      (request as IncomingMessage & { terminalContext: { userId: string; username: string; roomId: string } })
-        .terminalContext = { ...user, roomId };
-      wss.emit('connection', ws, request);
-    });
+    // A shell can rewrite the room's files, so read-only visitors are refused.
+    roomService
+      .userCanEdit(roomId, user.userId)
+      .then((allowed) => {
+        if (!allowed) {
+          logger.warn({ userId: user.userId, roomId }, 'Rejecting terminal WS upgrade: no room access');
+          refuse(socket, '403 Forbidden');
+          return;
+        }
+        wss.handleUpgrade(request, socket, head, (ws) => {
+          (request as IncomingMessage & { terminalContext: { userId: string; username: string; roomId: string } })
+            .terminalContext = { ...user, roomId };
+          wss.emit('connection', ws, request);
+        });
+      })
+      .catch((err) => {
+        logger.error({ err, roomId }, 'Terminal WS access check failed');
+        refuse(socket, '500 Internal Server Error');
+      });
   });
 
   wss.on('connection', (ws: WebSocket, request: IncomingMessage) => {

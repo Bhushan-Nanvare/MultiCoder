@@ -1,57 +1,42 @@
-# MultiCoder Backend - Production Dockerfile
-FROM node:20-alpine AS builder
-
-# Install build dependencies
-RUN apk add --no-cache python3 make g++
-
+# MultiCoder backend. Stages: deps (production node_modules), builder (compiles
+# TypeScript), dev (used by docker-compose.yml), and the production image last,
+# because Render builds this file without naming a target.
+FROM node:20-alpine AS deps
+RUN apk add --no-cache python3 make g++ openssl
 WORKDIR /app
-
-# Copy package files
 COPY package*.json ./
-COPY tsconfig.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
-# Install dependencies
-RUN npm ci --only=production && \
-    npm cache clean --force
-
-# Copy source code
+FROM node:20-alpine AS builder
+RUN apk add --no-cache python3 make g++ openssl
+WORKDIR /app
+COPY package*.json tsconfig.json ./
+RUN npm ci --no-audit --no-fund
 COPY src ./src
 COPY prisma ./prisma
+RUN npx prisma generate && npm run build
 
-# Generate Prisma client
-RUN npx prisma generate
-
-# Build TypeScript
-RUN npm run build
-
-# Production stage
-FROM node:20-alpine
-
-# Install runtime dependencies for node-pty
-RUN apk add --no-cache \
-    python3 \
-    make \
-    g++ \
-    docker-cli
-
+FROM node:20-alpine AS dev
 WORKDIR /app
-
-# Copy built files and dependencies
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/package*.json ./
-COPY --from=builder /app/prisma ./prisma
-
-# Create workspace directory for terminals
-RUN mkdir -p .terminal-workspaces && \
-    chmod 755 .terminal-workspaces
-
-# Expose port
+RUN apk add --no-cache python3 make g++ openssl
+COPY package*.json ./
+COPY prisma ./prisma
+RUN npm ci --no-audit --no-fund
 EXPOSE 8080
+CMD ["sh", "-c", "npx prisma generate && npx prisma migrate deploy && npm run dev"]
 
-# Health check
+FROM node:20-alpine
+RUN apk add --no-cache openssl
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+COPY package*.json ./
+COPY prisma ./prisma
+RUN npx prisma generate && \
+    mkdir -p .terminal-workspaces && \
+    chown -R node:node /app
+USER node
+EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD node -e "require('http').get('http://localhost:8080/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1))"
-
-# Run migrations and start server
 CMD ["sh", "-c", "npx prisma migrate deploy && node dist/index.js"]

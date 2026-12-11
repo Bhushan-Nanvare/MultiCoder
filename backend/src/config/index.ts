@@ -35,6 +35,9 @@ const envSchema = z.object({
     })
     .optional(),
   SHAREDB_STORAGE: z.enum(['memory', 'postgres']).default('postgres'),
+  // The terminal is an unsandboxed shell on this host, so it stays off in
+  // production unless someone deliberately turns it on.
+  TERMINAL_ENABLED: z.enum(['true', 'false']).optional(),
 });
 
 export type AppConfig = {
@@ -52,6 +55,7 @@ export type AppConfig = {
   oauthCallbackUrl: string;
   pistonBaseUrl: string;
   sharedbStorage: 'memory' | 'postgres';
+  terminalEnabled: boolean;
   tokenEncryptionKey: string | null;
   githubIntegrationEnabled: boolean;
   isProduction: boolean;
@@ -84,6 +88,9 @@ export const config: AppConfig = {
   oauthCallbackUrl: env.OAUTH_CALLBACK_URL,
   pistonBaseUrl: env.PISTON_BASE_URL,
   sharedbStorage: env.SHAREDB_STORAGE,
+  terminalEnabled: env.TERMINAL_ENABLED
+    ? env.TERMINAL_ENABLED === 'true'
+    : env.NODE_ENV !== 'production',
   tokenEncryptionKey: env.TOKEN_ENCRYPTION_KEY ?? null,
   githubIntegrationEnabled: Boolean(env.TOKEN_ENCRYPTION_KEY),
   isProduction: env.NODE_ENV === 'production',

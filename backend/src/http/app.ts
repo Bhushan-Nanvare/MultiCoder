@@ -15,6 +15,7 @@ import {
 import type { ExecutionService } from '@/execution/executionService.js';
 import type { GithubService } from '@/github/githubService.js';
 import { buildAuthRouter } from '@/http/routes/auth.js';
+import { buildConfigRouter } from '@/http/routes/config.js';
 import { buildExecuteRouter } from '@/http/routes/execute.js';
 import {
   buildGithubConnectCallbackRouter,
@@ -83,6 +84,7 @@ export function buildApp({
     GITHUB_CONNECT_CALLBACK_PATH,
     buildGithubConnectCallbackRouter({ githubService, optionalAuth }),
   );
+  app.use('/api/config', buildConfigRouter());
   app.use('/auth', buildAuthRouter(authService));
   app.use(
     '/api/github',
