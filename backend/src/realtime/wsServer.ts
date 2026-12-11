@@ -51,8 +51,7 @@ export function attachShareDbWebSocket({ server, backend }: AttachOptions): WebS
   server.on('upgrade', (request: IncomingMessage, socket, head) => {
     const url = request.url ?? '';
     if (!url.startsWith(SHAREDB_WS_PATH)) {
-      socket.destroy();
-      return;
+      return; // Let other handlers process
     }
 
     // CORS doesn't apply to WebSocket upgrades, and the session cookie is

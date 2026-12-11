@@ -1,0 +1,127 @@
+version: '3.9'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: multicoder-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-multicoder}
+      POSTGRES_USER: ${POSTGRES_USER:-multicoder}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - multicoder-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-multicoder}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: multicoder-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-multicoder}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-multicoder}?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      OAUTH_CALLBACK_URL: ${OAUTH_CALLBACK_URL:-http://localhost:8080/auth/github/callback}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      PISTON_BASE_URL: http://piston:2000/api/v2
+    volumes:
+      - terminal_workspaces:/app/.terminal-workspaces
+    networks:
+      - multicoder-network
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:8080/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Frontend (Nginx)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+        VITE_WS_URL: ${VITE_WS_URL:-ws://localhost:8080/sharedb}
+    container_name: multicoder-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    networks:
+      - multicoder-network
+    ports:
+      - "3000:80"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Piston Code Execution Engine
+  piston:
+    image: ghcr.io/engineer-man/piston:latest
+    container_name: multicoder-piston
+    restart: unless-stopped
+    networks:
+      - multicoder-network
+    privileged: true
+    volumes:
+      - piston_packages:/piston/packages
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:2000/api/v2/runtimes"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Nginx Reverse Proxy (optional - for single domain)
+  nginx-proxy:
+    image: nginx:alpine
+    container_name: multicoder-nginx-proxy
+    restart: unless-stopped
+    depends_on:
+      - frontend
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx-proxy.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro  # SSL certificates
+    networks:
+      - multicoder-network
+    profiles:
+      - with-proxy
+
+volumes:
+  postgres_data:
+    driver: local
+  terminal_workspaces:
+    driver: local
+  piston_packages:
+    driver: local
+
+networks:
+  multicoder-network:
+    driver: bridge

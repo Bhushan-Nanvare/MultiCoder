@@ -7,7 +7,6 @@ process.env.DATABASE_URL = 'postgresql://user:pass@localhost:5432/multicoder';
 process.env.JWT_SECRET = 'a'.repeat(32);
 process.env.GITHUB_CLIENT_ID = 'client-id';
 process.env.GITHUB_CLIENT_SECRET = 'client-secret';
-process.env.GEMINI_API_KEY = 'gemini-key';
 process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
 
 const { decryptSecret, encryptSecret, safeEqual } = await import('@/utils/secrets.js');

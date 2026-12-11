@@ -1,63 +1,42 @@
-# syntax=docker/dockerfile:1.6
+# MultiCoder backend. Stages: deps (production node_modules), builder (compiles
+# TypeScript), dev (used by docker-compose.yml), and the production image last,
+# because Render builds this file without naming a target.
+FROM node:20-alpine AS deps
+RUN apk add --no-cache python3 make g++ openssl
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
-# --- Dev (docker compose; src/ and prisma/ are bind-mounted over /app) ---
+FROM node:20-alpine AS builder
+RUN apk add --no-cache python3 make g++ openssl
+WORKDIR /app
+COPY package*.json tsconfig.json ./
+RUN npm ci --no-audit --no-fund
+COPY src ./src
+COPY prisma ./prisma
+RUN npx prisma generate && npm run build
+
 FROM node:20-alpine AS dev
 WORKDIR /app
-RUN apk add --no-cache openssl
-COPY package.json package-lock.json ./
+RUN apk add --no-cache python3 make g++ openssl
+COPY package*.json ./
 COPY prisma ./prisma
 RUN npm ci --no-audit --no-fund
 EXPOSE 8080
 CMD ["sh", "-c", "npx prisma generate && npx prisma migrate deploy && npm run dev"]
 
-# --- Builder ---
-FROM node:20-alpine AS builder
-WORKDIR /app
-
-# Prisma's query engine needs OpenSSL to generate and run.
+FROM node:20-alpine
 RUN apk add --no-cache openssl
-
-# Install full deps (incl. devDeps for tsc + prisma CLI) deterministically.
-COPY package.json package-lock.json ./
-COPY prisma ./prisma
-RUN npm ci --no-audit --no-fund
-
-# Generate Prisma client + compile TypeScript to dist/.
-COPY tsconfig.json ./
-COPY src ./src
-RUN npx prisma generate
-RUN npm run build
-
-# --- Runtime ---
-FROM node:20-alpine AS runtime
 WORKDIR /app
-ENV NODE_ENV=production
-
-# Prisma's query engine needs OpenSSL at runtime too.
-RUN apk add --no-cache openssl
-
-# Production deps only — keeps the image small (~150 MB vs ~400 MB).
-COPY package.json package-lock.json ./
-COPY prisma ./prisma
-RUN npm ci --omit=dev --no-audit --no-fund \
-  && npm cache clean --force
-
-# Bring the generated Prisma client over from the builder so we don't need
-# to ship the CLI (devDep) in the runtime image.
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
-COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
+COPY --from=deps /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
+COPY package*.json ./
 COPY prisma ./prisma
-
-# Drop root. /app needs to be writable for prisma engines + tmp.
-RUN chown -R node:node /app
+RUN npx prisma generate && \
+    mkdir -p .terminal-workspaces && \
+    chown -R node:node /app
 USER node
-
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD wget --quiet --spider http://localhost:${PORT:-8080}/health || exit 1
-
-# Run migrations then start the server.
-# `prisma migrate deploy` is idempotent — safe to run on every boot.
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+    CMD node -e "require('http').get('http://localhost:8080/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1))"
 CMD ["sh", "-c", "npx prisma migrate deploy && node dist/index.js"]

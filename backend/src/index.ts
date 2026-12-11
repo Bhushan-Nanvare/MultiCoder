@@ -1,6 +1,4 @@
 import { createServer } from 'node:http';
-import { AiReviewService } from '@/ai/aiReviewService.js';
-import { buildAiReviewProvider } from '@/ai/providerFactory.js';
 import { AuthService } from '@/auth/authService.js';
 import { PrismaUserRepository } from '@/auth/userRepository.js';
 import { config } from '@/config/index.js';
@@ -10,12 +8,14 @@ import { GithubService } from '@/github/githubService.js';
 import { PistonClient } from '@/execution/pistonClient.js';
 import { buildApp } from '@/http/app.js';
 import { buildOptionalAuth, buildRequireAuth } from '@/http/middleware/auth.js';
-import { PlagiarismService } from '@/plagiarism/plagiarismService.js';
-import { PrismaSnippetRepository } from '@/plagiarism/snippetRepository.js';
 import { RealtimeDocumentService } from '@/realtime/documentService.js';
 import { installRoomAccessMiddleware } from '@/realtime/shareDbAccess.js';
 import { createShareDbBackend } from '@/realtime/shareDbBackend.js';
 import { attachShareDbWebSocket } from '@/realtime/wsServer.js';
+import { attachTerminalWebSocket } from '@/websocket/terminalWsServer.js';
+import { TerminalService } from '@/services/terminalService.js';
+import { TerminalFileSyncService } from '@/services/terminalFileSync.js';
+// import { dockerTerminalService } from '@/services/dockerTerminalService.js';
 import { PrismaRoomMemberRepository } from '@/rooms/roomMemberRepository.js';
 import { PrismaRoomRepository } from '@/rooms/prismaRoomRepository.js';
 import { RoomService } from '@/rooms/roomService.js';
@@ -44,25 +44,21 @@ async function main(): Promise<void> {
     logger.warn({ err }, 'Piston runtime resolution failed; will retry on first request');
   });
 
-  const aiProvider = buildAiReviewProvider();
-  const aiReviewService = new AiReviewService(aiProvider);
-  logger.info({ provider: aiProvider.name, model: aiProvider.model }, 'AI review provider ready');
-
-  const snippetRepository = new PrismaSnippetRepository(prisma);
-  const plagiarismService = new PlagiarismService(snippetRepository);
-
   const githubService = new GithubService(userRepository, roomService, documentService);
 
   const snapshotRepository = new PrismaSnapshotRepository(prisma);
   const snapshotService = new SnapshotService(snapshotRepository, roomService, documentService);
+
+  // Terminal services
+  const terminalFileSyncService = new TerminalFileSyncService(documentService);
+  const terminalService = new TerminalService();
+  terminalService.setFileSyncService(terminalFileSyncService);
 
   const app = buildApp({
     roomService,
     documentService,
     authService,
     executionService,
-    aiReviewService,
-    plagiarismService,
     snapshotService,
     githubService,
     requireAuth,
@@ -71,7 +67,12 @@ async function main(): Promise<void> {
   const server = createServer(app);
 
   installRoomAccessMiddleware(backend, roomService);
-  attachShareDbWebSocket({ server, backend });
+  if (config.terminalEnabled) {
+    attachTerminalWebSocket({ server, terminalService, roomService });
+  } else {
+    logger.info('Terminal disabled (TERMINAL_ENABLED)');
+  }
+  attachShareDbWebSocket({ server, backend }); // ShareDB second
 
   server.listen(config.port, config.host, () => {
     logger.info(
@@ -82,6 +83,12 @@ async function main(): Promise<void> {
 
   const shutdown = (signal: NodeJS.Signals): void => {
     logger.info({ signal }, 'Shutting down');
+    terminalService.cleanup().catch((err: Error) => {
+      logger.error({ err }, 'Error cleaning up terminal sessions');
+    });
+    terminalFileSyncService.cleanup().catch((err: Error) => {
+      logger.error({ err }, 'Error cleaning up terminal workspaces');
+    });
     server.close((err) => {
       if (err) {
         logger.error({ err }, 'Error during server close');

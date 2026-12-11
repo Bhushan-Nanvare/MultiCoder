@@ -1,5 +1,4 @@
 import { env } from '@/config/env';
-import { readSseFrames } from '@/api/sseClient';
 import type { AuthUser } from '@/types/auth';
 import type { ExecutionResult, ExecuteProjectRequest } from '@/types/execution';
 import type {
@@ -8,14 +7,7 @@ import type {
   GithubPushResult,
   GithubRepoSummary,
 } from '@/types/github';
-import type { PlagiarismRequest, PlagiarismResult } from '@/types/plagiarism';
-import type {
-  ReviewRequest,
-  ReviewResult,
-  ReviewStreamCallbacks,
-  ReviewStreamEvent,
-} from '@/types/review';
-import type { ProjectTemplateId, ProjectTemplateSummary, Room, RoomMember, RoomMode, RoomVisibility, SupportedLanguage } from '@/types/room';
+import type { ProjectTemplateId, ProjectTemplateSummary, Room, RoomMember, RoomVisibility, SupportedLanguage } from '@/types/room';
 import type { SnapshotDetail, SnapshotSummary } from '@/types/snapshot';
 
 interface ApiErrorBody {
@@ -80,7 +72,6 @@ export const api = {
       language?: SupportedLanguage;
       templateId?: ProjectTemplateId;
       visibility?: RoomVisibility;
-      mode?: RoomMode;
     } = {},
   ): Promise<Room> {
     const json = await request<{ data: Room }>('/api/rooms', {
@@ -178,6 +169,11 @@ export const api = {
     await request<void>('/api/github/connection', { method: 'DELETE' });
   },
 
+  async serverConfig(): Promise<{ terminalEnabled: boolean }> {
+    const json = await request<{ data: { terminalEnabled: boolean } }>('/api/config');
+    return json.data;
+  },
+
   async me(): Promise<AuthUser> {
     const json = await request<{ data: AuthUser }>('/api/user/me');
     return json.data;
@@ -189,14 +185,6 @@ export const api = {
 
   async executeProject(input: ExecuteProjectRequest): Promise<ExecutionResult> {
     const json = await request<{ data: ExecutionResult }>('/api/execute', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
-    return json.data;
-  },
-
-  async reviewCode(input: ReviewRequest): Promise<ReviewResult> {
-    const json = await request<{ data: ReviewResult }>('/api/review', {
       method: 'POST',
       body: JSON.stringify(input),
     });
@@ -231,56 +219,6 @@ export const api = {
       `/api/rooms/${encodeURIComponent(roomId)}/snapshots/${encodeURIComponent(snapshotId)}`,
       { method: 'DELETE' },
     );
-  },
-
-  async checkPlagiarism(input: PlagiarismRequest): Promise<PlagiarismResult> {
-    const json = await request<{ data: PlagiarismResult }>('/api/check-plagiarism', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
-    return json.data;
-  },
-
-  async reviewCodeStream(
-    input: ReviewRequest,
-    callbacks: ReviewStreamCallbacks,
-    signal?: AbortSignal,
-  ): Promise<void> {
-    const response = await fetch(`${env.apiUrl}/api/review/stream`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream',
-      },
-      credentials: 'include',
-      body: JSON.stringify(input),
-      signal,
-    });
-    if (!response.ok) {
-      let payload: { error?: { code: string; message: string } } | undefined;
-      try {
-        payload = (await response.json()) as { error?: { code: string; message: string } };
-      } catch {
-        payload = undefined;
-      }
-      throw new ApiError(
-        response.status,
-        payload?.error,
-        `Stream request failed: ${response.status} ${response.statusText}`,
-      );
-    }
-
-    for await (const frame of readSseFrames(response, signal)) {
-      let event: ReviewStreamEvent;
-      try {
-        event = JSON.parse(frame.data) as ReviewStreamEvent;
-      } catch {
-        continue;
-      }
-      if (event.type === 'chunk') callbacks.onChunk?.(event.text);
-      else if (event.type === 'result') callbacks.onResult?.(event.result);
-      else if (event.type === 'error') callbacks.onError?.(event.message, event.code);
-    }
   },
 };
 
