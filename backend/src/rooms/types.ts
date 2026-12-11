@@ -1,4 +1,4 @@
-import type { RoomMode, RoomVisibility, SupportedLanguage } from '@/constants/index.js';
+import type { RoomVisibility, SupportedLanguage } from '@/constants/index.js';
 import type { ProjectTemplateId } from '@/projects/templates/types.js';
 
 export interface RoomGithubLink {
@@ -13,7 +13,6 @@ export interface Room {
   name: string;
   language: SupportedLanguage;
   visibility: RoomVisibility;
-  mode: RoomMode;
   ownerId: string | null;
   github: RoomGithubLink | null;
   createdAt: string;
@@ -25,7 +24,6 @@ export interface CreateRoomInput {
   language?: SupportedLanguage;
   templateId?: ProjectTemplateId;
   visibility?: RoomVisibility;
-  mode?: RoomMode;
   ownerId?: string | null;
 }
 

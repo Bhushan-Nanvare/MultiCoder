@@ -20,7 +20,6 @@
     "prisma:studio": "prisma studio"
   },
   "dependencies": {
-    "@google/generative-ai": "^0.21.0",
     "@prisma/client": "^5.22.0",
     "@teamwork/websocket-json-stream": "^2.0.0",
     "@types/chokidar": "^1.7.5",

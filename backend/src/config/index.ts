@@ -25,9 +25,6 @@ const envSchema = z.object({
   GITHUB_CLIENT_ID: z.string().min(1),
   GITHUB_CLIENT_SECRET: z.string().min(1),
   OAUTH_CALLBACK_URL: z.string().url().default('http://localhost:8080/auth/github/callback'),
-  AI_PROVIDER: z.enum(['gemini']).default('gemini'),
-  GEMINI_API_KEY: z.string().min(1),
-  GEMINI_MODEL: z.string().min(1).default('gemini-flash-latest'),
   PISTON_BASE_URL: z.string().url().default('http://localhost:2000/api/v2'),
   // Absent simply disables the GitHub integration; tokens are never stored in
   // the clear.
@@ -53,9 +50,6 @@ export type AppConfig = {
   githubClientId: string;
   githubClientSecret: string;
   oauthCallbackUrl: string;
-  aiProvider: 'gemini';
-  geminiApiKey: string;
-  geminiModel: string;
   pistonBaseUrl: string;
   sharedbStorage: 'memory' | 'postgres';
   tokenEncryptionKey: string | null;
@@ -88,9 +82,6 @@ export const config: AppConfig = {
   githubClientId: env.GITHUB_CLIENT_ID,
   githubClientSecret: env.GITHUB_CLIENT_SECRET,
   oauthCallbackUrl: env.OAUTH_CALLBACK_URL,
-  aiProvider: env.AI_PROVIDER,
-  geminiApiKey: env.GEMINI_API_KEY,
-  geminiModel: env.GEMINI_MODEL,
   pistonBaseUrl: env.PISTON_BASE_URL,
   sharedbStorage: env.SHAREDB_STORAGE,
   tokenEncryptionKey: env.TOKEN_ENCRYPTION_KEY ?? null,

@@ -31,6 +31,9 @@ coverage/
 *.db
 *.db-journal
 
+# Terminal session workspaces (room files materialised at runtime)
+backend/.terminal-workspaces/
+
 # Misc
 .cache/
 .parcel-cache/

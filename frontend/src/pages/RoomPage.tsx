@@ -15,12 +15,10 @@ import { GithubPanel } from '@/components/project/GithubPanel';
 import { EditorsPanel } from '@/components/project/EditorsPanel';
 import { PresenceBar } from '@/components/project/PresenceBar';
 import { TabBar } from '@/components/project/TabBar';
-import { ReviewPanel } from '@/components/review/ReviewPanel';
 import { Terminal } from '@/components/terminal/Terminal';
 import { useAuth } from '@/auth/AuthContext';
 import { buildProjectArchive, downloadArchive, projectZipFilename } from '@/project/exportZip';
 import type { ExecutionResult, RunScope } from '@/types/execution';
-import type { ReviewResult } from '@/types/review';
 import type { Room, RoomMember, RoomVisibility } from '@/types/room';
 import { getRuntimeById } from '@/types/runtime';
 import type { SnapshotSummary } from '@/types/snapshot';
@@ -39,14 +37,9 @@ export function RoomPage(): JSX.Element {
   const [copied, setCopied] = useState(false);
 
   const editorRef = useRef<CollaborativeEditorHandle>(null);
-  const reviewAbortRef = useRef<AbortController | null>(null);
   const [running, setRunning] = useState(false);
   const [executionResult, setExecutionResult] = useState<ExecutionResult | null>(null);
   const [executionError, setExecutionError] = useState<string | null>(null);
-  const [reviewing, setReviewing] = useState(false);
-  const [reviewResult, setReviewResult] = useState<ReviewResult | null>(null);
-  const [reviewError, setReviewError] = useState<string | null>(null);
-  const [reviewStreamChars, setReviewStreamChars] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [snapshots, setSnapshots] = useState<SnapshotSummary[]>([]);
   const [snapshotsLoading, setSnapshotsLoading] = useState(false);
@@ -393,58 +386,6 @@ export function RoomPage(): JSX.Element {
     }
   }, [room, project.filesMap, project.entryPoint, activeFilePath, runScope, canEdit, user, project.setLastRun]);
 
-  const handleReview = useCallback(async (): Promise<void> => {
-    if (!room) return;
-    const code = editorRef.current?.getValue() ?? '';
-    if (!code.trim()) {
-      setReviewError('Nothing to review — the editor is empty.');
-      setReviewResult(null);
-      return;
-    }
-
-    reviewAbortRef.current?.abort();
-    const controller = new AbortController();
-    reviewAbortRef.current = controller;
-
-    setReviewing(true);
-    setReviewError(null);
-    setReviewResult(null);
-    setReviewStreamChars(0);
-
-    try {
-      await api.reviewCodeStream(
-        { roomId: room.id, language: room.language, code },
-        {
-          onChunk: (text) => {
-            setReviewStreamChars((prev) => prev + text.length);
-          },
-          onResult: (result) => {
-            setReviewResult(result);
-          },
-          onError: (message) => {
-            setReviewError(message);
-          },
-        },
-        controller.signal,
-      );
-    } catch (err: unknown) {
-      if ((err as Error).name === 'AbortError') return;
-      setReviewError(err instanceof Error ? err.message : 'AI review failed');
-    } finally {
-      setReviewing(false);
-      if (reviewAbortRef.current === controller) {
-        reviewAbortRef.current = null;
-      }
-    }
-  }, [room]);
-
-  const handleDismissReview = useCallback(() => {
-    reviewAbortRef.current?.abort();
-    setReviewResult(null);
-    setReviewError(null);
-    setReviewStreamChars(0);
-  }, []);
-
   const refreshSnapshots = useCallback(async (): Promise<void> => {
     if (!room) return;
     setSnapshotsLoading(true);
@@ -637,8 +578,6 @@ export function RoomPage(): JSX.Element {
     [room, refreshSnapshots],
   );
 
-  useEffect(() => () => reviewAbortRef.current?.abort(), []);
-
   if (authStatus === 'loading') {
     return <FullScreenMessage>Checking session…</FullScreenMessage>;
   }
@@ -792,8 +731,6 @@ export function RoomPage(): JSX.Element {
         onRunScopeChange={setRunScope}
         onRun={handleRun}
         running={running}
-        onReview={handleReview}
-        reviewing={reviewing}
         onToggleHistory={handleToggleHistory}
         historyOpen={historyOpen}
         onToggleChat={handleToggleChat}
@@ -803,7 +740,6 @@ export function RoomPage(): JSX.Element {
         showGithub={Boolean(room.isOwner)}
         onExport={handleExportZip}
         exporting={exporting}
-        showReview={true}
         onToggleTerminal={handleToggleTerminal}
         terminalOpen={terminalOpen}
       />
@@ -930,13 +866,6 @@ export function RoomPage(): JSX.Element {
         errorMessage={executionError}
         running={running}
         sharedResult={project.lastRun}
-      />
-      <ReviewPanel
-        result={reviewResult}
-        errorMessage={reviewError}
-        loading={reviewing}
-        streamingChars={reviewStreamChars}
-        onDismiss={handleDismissReview}
       />
       <HistoryPanel
         open={historyOpen}

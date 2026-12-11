@@ -41,7 +41,6 @@ services:
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
-      GEMINI_API_KEY: ${GEMINI_API_KEY}
       PISTON_BASE_URL: http://piston:2000
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock  # For Docker terminal containers

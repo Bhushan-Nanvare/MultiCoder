@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { ROOM_MODES, ROOM_VISIBILITIES, SUPPORTED_LANGUAGES } from '@/constants/index.js';
+import { ROOM_VISIBILITIES, SUPPORTED_LANGUAGES } from '@/constants/index.js';
 import { listProjectTemplates, PROJECT_TEMPLATE_IDS } from '@/projects/templates/index.js';
 import type { RealtimeDocumentService } from '@/realtime/documentService.js';
 import type { RoomService } from '@/rooms/roomService.js';
@@ -11,7 +11,6 @@ const createRoomBody = z.object({
   language: z.enum(SUPPORTED_LANGUAGES).optional(),
   templateId: z.enum(PROJECT_TEMPLATE_IDS).optional(),
   visibility: z.enum(ROOM_VISIBILITIES).optional(),
-  // mode is always 'collaborate' now - assessment mode removed
 });
 
 const updateRoomBody = z.object({
@@ -54,8 +53,7 @@ export function buildRoomRouter({
     try {
       const body = createRoomBody.parse(req.body ?? {});
       if (!req.user) throw new AppError('Missing user', 500, 'INTERNAL_ERROR');
-      // Always use 'collaborate' mode - assessment removed
-      const room = await roomService.create({ ...body, mode: 'collaborate', ownerId: req.user.id });
+      const room = await roomService.create({ ...body, ownerId: req.user.id });
       res.status(201).json({ data: await roomService.toPublic(room, req.user.id) });
     } catch (err) {
       next(err);

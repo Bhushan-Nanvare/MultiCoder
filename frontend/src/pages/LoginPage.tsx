@@ -39,7 +39,7 @@ export function LoginPage(): JSX.Element {
       >
         <h1 style={{ marginTop: 0, color: theme.colors.acidLime }}>MultiCoder</h1>
         <p style={{ opacity: 0.75, marginBottom: 24 }}>
-          Real-time collaborative code editor with AI review.
+          Real-time collaborative code editor.
         </p>
         <button
           type="button"

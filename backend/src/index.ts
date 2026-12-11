@@ -1,6 +1,4 @@
 import { createServer } from 'node:http';
-import { AiReviewService } from '@/ai/aiReviewService.js';
-import { buildAiReviewProvider } from '@/ai/providerFactory.js';
 import { AuthService } from '@/auth/authService.js';
 import { PrismaUserRepository } from '@/auth/userRepository.js';
 import { config } from '@/config/index.js';
@@ -10,8 +8,6 @@ import { GithubService } from '@/github/githubService.js';
 import { PistonClient } from '@/execution/pistonClient.js';
 import { buildApp } from '@/http/app.js';
 import { buildOptionalAuth, buildRequireAuth } from '@/http/middleware/auth.js';
-import { PlagiarismService } from '@/plagiarism/plagiarismService.js';
-import { PrismaSnippetRepository } from '@/plagiarism/snippetRepository.js';
 import { RealtimeDocumentService } from '@/realtime/documentService.js';
 import { installRoomAccessMiddleware } from '@/realtime/shareDbAccess.js';
 import { createShareDbBackend } from '@/realtime/shareDbBackend.js';
@@ -48,13 +44,6 @@ async function main(): Promise<void> {
     logger.warn({ err }, 'Piston runtime resolution failed; will retry on first request');
   });
 
-  const aiProvider = buildAiReviewProvider();
-  const aiReviewService = new AiReviewService(aiProvider);
-  logger.info({ provider: aiProvider.name, model: aiProvider.model }, 'AI review provider ready');
-
-  const snippetRepository = new PrismaSnippetRepository(prisma);
-  const plagiarismService = new PlagiarismService(snippetRepository);
-
   const githubService = new GithubService(userRepository, roomService, documentService);
 
   const snapshotRepository = new PrismaSnapshotRepository(prisma);
@@ -70,8 +59,6 @@ async function main(): Promise<void> {
     documentService,
     authService,
     executionService,
-    aiReviewService,
-    plagiarismService,
     snapshotService,
     githubService,
     requireAuth,

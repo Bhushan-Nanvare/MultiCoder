@@ -26,7 +26,7 @@ services:
       target: dev
     container_name: multicoder-backend
     restart: unless-stopped
-    # Secrets (JWT_SECRET, GITHUB_*, GEMINI_API_KEY, TOKEN_ENCRYPTION_KEY) come
+    # Secrets (JWT_SECRET, GITHUB_*, TOKEN_ENCRYPTION_KEY) come
     # from your .env; everything below overrides it for container networking.
     env_file: ./backend/.env
     environment:
